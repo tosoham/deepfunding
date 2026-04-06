@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ScatterChart, Scatter } from 'recharts';
-import { Download, Upload, Play, FileText, TrendingUp, GitBranch, Network } from 'lucide-react';
+import { Download, Upload, Play, FileText, TrendingUp, GitBranch, Network, Cpu } from 'lucide-react';
+import GNNRankingTab from './components/GNNRankingTab';
 
 const SEED_REPOS = [
   "a16z/helios", "alloy-rs/alloy", "apeworx/ape", "chainsafe/lodestar",
@@ -730,7 +731,7 @@ const DeepFundingAnalyzer = () => {
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto">
-          {['generate', 'scores', 'funding', 'visualizations', 'graph'].map(tab => (
+          {['generate', 'scores', 'funding', 'visualizations', 'graph', 'gnn'].map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -741,7 +742,8 @@ const DeepFundingAnalyzer = () => {
               }`}
             >
               {tab === 'graph' && <Network className="inline mr-2" size={16} />}
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              {tab === 'gnn'   && <Cpu     className="inline mr-2" size={16} />}
+              {tab === 'gnn' ? 'GNN Ranking' : tab.charAt(0).toUpperCase() + tab.slice(1)}
             </button>
           ))}
         </div>
@@ -1172,6 +1174,11 @@ const DeepFundingAnalyzer = () => {
             </div>
           </div>
         )}
+        {/* GNN Ranking Tab */}
+        {activeTab === 'gnn' && (
+          <GNNRankingTab trainingData={trainingData} />
+        )}
+
       </div>
     </div>
   );
