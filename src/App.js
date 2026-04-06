@@ -32,10 +32,10 @@ const DeepFundingAnalyzer = () => {
   const [generating, setGenerating] = useState(false);
   const [dataMode, setDataMode] = useState('generate');
   const [graphData, setGraphData] = useState({ nodes: [], edges: [] });
-  const [minEdgeCount, setMinEdgeCount] = useState(2);
+  const [minEdgeCount, setMinEdgeCount] = useState(1);
   const canvasRef = useRef(null);
-  const [draggedNode, setDraggedNode] = useState(null);
-  const [hoveredNode, setHoveredNode] = useState(null);
+  const draggedNodeRef = useRef(null);
+  const hoveredNodeRef = useRef(null);
   const animationFrameRef = useRef(null);
   const nodesRef = useRef([]);
 
@@ -273,364 +273,281 @@ const DeepFundingAnalyzer = () => {
       return;
     }
 
-    // Aggregate edges
-    const edgeMap = new Map();
+    const parentCount = new Map();
     trainingData.forEach(row => {
-      const source = row.repo_a;
-      const target = row.repo_b;
-      if (!source || !target) return;
-      
-      const key = `${source}->${target}`;
-      if (edgeMap.has(key)) {
-        const existing = edgeMap.get(key);
-        existing.count += 1;
-        existing.totalMultiplier += parseFloat(row.multiplier) || 1;
-      } else {
-        edgeMap.set(key, {
-          source,
-          target,
-          count: 1,
-          totalMultiplier: parseFloat(row.multiplier) || 1
+      if (row.parent) parentCount.set(row.parent, (parentCount.get(row.parent) || 0) + 1);
+    });
+
+    // Top 15 repos by parent appearances = seeds (pink); rest = deps (blue)
+    const topSeeds = new Set(
+      Array.from(parentCount.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([id]) => id)
+    );
+
+    const nodeMap = new Map();
+    const addNode = (id) => {
+      if (!nodeMap.has(id)) {
+        nodeMap.set(id, {
+          id,
+          label: id.split('/')[1] || id,
+          isSeed: topSeeds.has(id),
+          parentCount: parentCount.get(id) || 0
         });
       }
+    };
+
+    const edgeMap = new Map();
+    trainingData.forEach(row => {
+      const { parent, repo_a, repo_b } = row;
+      if (!parent || !repo_a || !repo_b) return;
+      addNode(parent); addNode(repo_a); addNode(repo_b);
+      [repo_a, repo_b].forEach(dep => {
+        if (dep !== parent) {
+          const key = `${parent}|${dep}`;
+          edgeMap.set(key, { source: parent, target: dep, count: (edgeMap.get(key)?.count || 0) + 1 });
+        }
+      });
     });
 
-    // Filter edges by count
-    const edges = Array.from(edgeMap.values())
-      .filter(e => e.count >= minEdgeCount)
-      .map(e => ({
-        ...e,
-        avgMultiplier: e.totalMultiplier / e.count
-      }));
-
-    // Build nodes set
-    const nodeSet = new Set();
-    edges.forEach(e => {
-      nodeSet.add(e.source);
-      nodeSet.add(e.target);
+    // Show all edges (minEdgeCount filters display, not data)
+    setGraphData({
+      nodes: Array.from(nodeMap.values()),
+      edges: Array.from(edgeMap.values())
     });
-
-    // Calculate PageRank-like importance
-    const nodeImportance = {};
-    nodeSet.forEach(n => nodeImportance[n] = 0);
-    edges.forEach(e => {
-      nodeImportance[e.target] = (nodeImportance[e.target] || 0) + e.count;
-    });
-
-    const maxImportance = Math.max(...Object.values(nodeImportance), 1);
-    const nodes = Array.from(nodeSet).map(n => ({
-      id: n,
-      label: n.split('/')[1] || n,
-      importance: nodeImportance[n] / maxImportance,
-      size: 10 + (nodeImportance[n] / maxImportance) * 30
-    }));
-
-    setGraphData({ nodes, edges });
   };
 
-  // -------------------- Render Graph --------------------
+  // -------------------- Render Graph (force-directed cluster) --------------------
   const renderGraph = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return () => {};
+    if (!canvas || !graphData.nodes?.length) return () => {};
 
     const ctx = canvas.getContext('2d');
     const width = canvas.width = canvas.offsetWidth;
     const height = canvas.height = canvas.offsetHeight;
-    const centerX = width / 2;
-    const centerY = height / 2;
 
-    // Initialize nodes with 3D coordinates
-    const nodes = graphData.nodes.map(n => ({
-      ...n,
-      x: (Math.random() - 0.5) * 400,
-      y: (Math.random() - 0.5) * 400,
-      z: (Math.random() - 0.5) * 200,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      fixed: false
-    }));
+    // ---- Build positioned nodes ----
+    const seeds = graphData.nodes.filter(n => n.isSeed);
+    const deps  = graphData.nodes.filter(n => !n.isSeed);
 
-    nodesRef.current = nodes;
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    // Map dep -> list of connected seed ids
+    const depToSeeds = new Map();
+    graphData.edges.forEach(e => {
+      const srcSeed = seeds.find(s => s.id === e.source);
+      const tgtSeed = seeds.find(s => s.id === e.target);
+      if (srcSeed) {
+        if (!depToSeeds.has(e.target)) depToSeeds.set(e.target, []);
+        depToSeeds.get(e.target).push(e.source);
+      }
+      if (tgtSeed) {
+        if (!depToSeeds.has(e.source)) depToSeeds.set(e.source, []);
+        depToSeeds.get(e.source).push(e.target);
+      }
+    });
 
-    let localRotation = { x: 0, y: 0 };
-    let isMouseDown = false;
-    let lastMousePos = { x: 0, y: 0 };
+    const nodeById = new Map();
 
-    // 3D projection
-    const project = (x, y, z) => {
-      const scale = 800 / (800 + z);
-      return {
-        x: centerX + x * scale,
-        y: centerY + y * scale,
-        scale: scale
+    // Place seeds evenly in a circle
+    const seedRadius = Math.min(width, height) * 0.42;
+    seeds.forEach((n, i) => {
+      const angle = (i / seeds.length) * Math.PI * 2;
+      const pos = {
+        ...n, vx: 0, vy: 0, fixed: false,
+        x: Math.cos(angle) * seedRadius + (Math.random() - 0.5) * 20,
+        y: Math.sin(angle) * seedRadius + (Math.random() - 0.5) * 20,
+        r: 14 + Math.min(n.parentCount, 10) * 1.2
       };
-    };
+      nodeById.set(n.id, pos);
+    });
 
-    // Rotate point in 3D
-    const rotate3D = (x, y, z, rx, ry) => {
-      // Rotate around Y axis
-      let cosY = Math.cos(ry);
-      let sinY = Math.sin(ry);
-      let x1 = x * cosY - z * sinY;
-      let z1 = x * sinY + z * cosY;
-      
-      // Rotate around X axis
-      let cosX = Math.cos(rx);
-      let sinX = Math.sin(rx);
-      let y1 = y * cosX - z1 * sinX;
-      let z2 = y * sinX + z1 * cosX;
-      
-      return { x: x1, y: y1, z: z2 };
-    };
+    // Place deps near their primary seed
+    deps.forEach(n => {
+      const connectedSeeds = depToSeeds.get(n.id) || [];
+      let sx = 0, sy = 0;
+      connectedSeeds.forEach(sid => { const s = nodeById.get(sid); if (s) { sx += s.x; sy += s.y; } });
+      if (connectedSeeds.length) { sx /= connectedSeeds.length; sy /= connectedSeeds.length; }
+      nodeById.set(n.id, {
+        ...n, vx: 0, vy: 0, fixed: false,
+        x: sx + (Math.random() - 0.5) * 100,
+        y: sy + (Math.random() - 0.5) * 100,
+        r: 4.5
+      });
+    });
 
-    // Mouse handlers
-    const getMousePos = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top
-      };
-    };
+    const allNodes = Array.from(nodeById.values());
+    const edgeObjects = graphData.edges
+      .filter(e => e.count >= minEdgeCount)
+      .map(e => ({ src: nodeById.get(e.source), tgt: nodeById.get(e.target), count: e.count }))
+      .filter(e => e.src && e.tgt);
 
-    const findNodeAtPosition = (mx, my) => {
-      for (let i = nodes.length - 1; i >= 0; i--) {
-        const n = nodes[i];
-        const rotated = rotate3D(n.x, n.y, n.z, localRotation.x, localRotation.y);
-        const proj = project(rotated.x, rotated.y, rotated.z);
-        const screenRadius = n.size * proj.scale;
-        const dx = proj.x - mx;
-        const dy = proj.y - my;
-        if (Math.sqrt(dx * dx + dy * dy) < screenRadius) {
-          return n;
-        }
+    nodesRef.current = allNodes;
+
+    // ---- Pan / zoom ----
+    let zoom = 0.85, panX = width / 2, panY = height / 2;
+    let isPanning = false, lastMouse = { x: 0, y: 0 };
+    let frame = 0;
+
+    const toScreen = (wx, wy) => ({ x: wx * zoom + panX, y: wy * zoom + panY });
+    const getMousePos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+    const findNodeAt = (mx, my) => {
+      for (let i = allNodes.length - 1; i >= 0; i--) {
+        const n = allNodes[i];
+        const s = toScreen(n.x, n.y);
+        const hit = (n.r + 4) * zoom;
+        if ((s.x-mx)**2 + (s.y-my)**2 < hit*hit) return n;
       }
       return null;
     };
 
-    const handleMouseDown = (e) => {
+    const handleMouseDown = e => {
       const pos = getMousePos(e);
-      const node = findNodeAtPosition(pos.x, pos.y);
-      
-      if (node) {
-        isMouseDown = false;
-        node.fixed = true;
-        setDraggedNode(node);
-      } else {
-        isMouseDown = true;
-        lastMousePos = pos;
-      }
+      const node = findNodeAt(pos.x, pos.y);
+      if (node) { node.fixed = true; draggedNodeRef.current = node; }
+      else { isPanning = true; lastMouse = pos; }
     };
-
-    const handleMouseMove = (e) => {
+    const handleMouseMove = e => {
       const pos = getMousePos(e);
-      
-      if (draggedNode && !isMouseDown) {
-        // Drag node
-        const rotated = rotate3D(draggedNode.x, draggedNode.y, draggedNode.z, localRotation.x, localRotation.y);
-        const proj = project(rotated.x, rotated.y, rotated.z);
-        
-        const dx = (pos.x - centerX) / proj.scale - rotated.x;
-        const dy = (pos.y - centerY) / proj.scale - rotated.y;
-        
-        // Rotate back to original space
-        const invRotated = rotate3D(
-          rotated.x + dx,
-          rotated.y + dy,
-          rotated.z,
-          -localRotation.x,
-          -localRotation.y
-        );
-        
-        draggedNode.x = invRotated.x;
-        draggedNode.y = invRotated.y;
-        draggedNode.z = invRotated.z;
-        draggedNode.vx = draggedNode.vy = draggedNode.vz = 0;
-      } else if (isMouseDown) {
-        // Rotate view
-        const dx = pos.x - lastMousePos.x;
-        const dy = pos.y - lastMousePos.y;
-        localRotation.y += dx * 0.01;
-        localRotation.x += dy * 0.01;
-        lastMousePos = pos;
-      } else {
-        // Hover detection
-        const node = findNodeAtPosition(pos.x, pos.y);
-        setHoveredNode(node);
-        canvas.style.cursor = node ? 'grab' : 'default';
-      }
+      const dragged = draggedNodeRef.current;
+      if (dragged) { dragged.x = (pos.x - panX) / zoom; dragged.y = (pos.y - panY) / zoom; dragged.vx = dragged.vy = 0; }
+      else if (isPanning) { panX += pos.x - lastMouse.x; panY += pos.y - lastMouse.y; lastMouse = pos; }
+      else { hoveredNodeRef.current = findNodeAt(pos.x, pos.y); canvas.style.cursor = hoveredNodeRef.current ? 'pointer' : 'grab'; }
     };
-
-    const handleMouseUp = () => {
-      if (draggedNode) {
-        draggedNode.fixed = false;
-        setDraggedNode(null);
-      }
-      isMouseDown = false;
+    const handleMouseUp = () => { if (draggedNodeRef.current) { draggedNodeRef.current.fixed = false; draggedNodeRef.current = null; } isPanning = false; };
+    const handleWheel = e => {
+      e.preventDefault();
+      const f = e.deltaY < 0 ? 1.1 : 0.9;
+      const pos = getMousePos(e);
+      panX = pos.x - (pos.x - panX) * f;
+      panY = pos.y - (pos.y - panY) * f;
+      zoom = Math.max(0.15, Math.min(zoom * f, 8));
     };
 
     canvas.addEventListener('mousedown', handleMouseDown);
     canvas.addEventListener('mousemove', handleMouseMove);
     canvas.addEventListener('mouseup', handleMouseUp);
     canvas.addEventListener('mouseleave', handleMouseUp);
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
 
-    // Animation loop
-    let frame = 0;
-    const animate = () => {
-      ctx.fillStyle = '#0a0a0a';
-      ctx.fillRect(0, 0, width, height);
+    // ---- Physics ----
+    const runPhysics = () => {
+      const damping = frame < 80 ? 0.55 : frame < 200 ? 0.68 : 0.78;
+      const MAX_V = 8;
 
-      // Physics (only for first 300 frames)
-      if (frame < 300) {
-        nodes.forEach(n => {
-          if (n.fixed) return;
+      allNodes.forEach(n => {
+        if (n.fixed) return;
 
-          // 3D Repulsion
-          nodes.forEach(m => {
-            if (n === m) return;
-            const dx = n.x - m.x;
-            const dy = n.y - m.y;
-            const dz = n.z - m.z;
-            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1;
-            const force = 1200 / (dist * dist);
-            n.vx += (dx / dist) * force;
-            n.vy += (dy / dist) * force;
-            n.vz += (dz / dist) * force;
-          });
-
-          // Center gravity
-          n.vx += -n.x * 0.005;
-          n.vy += -n.y * 0.005;
-          n.vz += -n.z * 0.005;
-
-          // Damping
-          n.vx *= 0.85;
-          n.vy *= 0.85;
-          n.vz *= 0.85;
-
-          n.x += n.vx;
-          n.y += n.vy;
-          n.z += n.vz;
+        // Repulsion
+        allNodes.forEach(m => {
+          if (n === m) return;
+          const dx = n.x - m.x, dy = n.y - m.y;
+          const dist2 = dx*dx + dy*dy + 1;
+          const dist = Math.sqrt(dist2);
+          // Stronger repulsion between seeds
+          const strength = (n.isSeed && m.isSeed) ? 55000 : n.isSeed || m.isSeed ? 6000 : 1200;
+          const f = strength / dist2;
+          n.vx += (dx/dist) * f;
+          n.vy += (dy/dist) * f;
         });
 
-        // 3D Attraction from edges
-        graphData.edges.forEach(e => {
-          const source = nodeMap.get(e.source);
-          const target = nodeMap.get(e.target);
-          if (!source || !target) return;
+        // Gentle center gravity
+        n.vx -= n.x * 0.001;
+        n.vy -= n.y * 0.001;
 
-          const dx = target.x - source.x;
-          const dy = target.y - source.y;
-          const dz = target.z - source.z;
-          const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1;
-          const force = (dist - 180) * 0.02;
-
-          if (!source.fixed) {
-            source.vx += (dx / dist) * force;
-            source.vy += (dy / dist) * force;
-            source.vz += (dz / dist) * force;
-          }
-          if (!target.fixed) {
-            target.vx -= (dx / dist) * force;
-            target.vy -= (dy / dist) * force;
-            target.vz -= (dz / dist) * force;
-          }
-        });
-      }
-
-      // Sort nodes by Z for proper depth
-      const sortedNodes = [...nodes].sort((a, b) => {
-        const ra = rotate3D(a.x, a.y, a.z, localRotation.x, localRotation.y);
-        const rb = rotate3D(b.x, b.y, b.z, localRotation.x, localRotation.y);
-        return ra.z - rb.z;
+        n.vx *= damping; n.vy *= damping;
+        // Gentle continuous drift so nodes never fully freeze
+        const jitter = n.isSeed ? 0.08 : 0.2;
+        n.vx += (Math.random() - 0.5) * jitter;
+        n.vy += (Math.random() - 0.5) * jitter;
+        n.vx = Math.max(-MAX_V, Math.min(MAX_V, n.vx));
+        n.vy = Math.max(-MAX_V, Math.min(MAX_V, n.vy));
+        n.x += n.vx; n.y += n.vy;
       });
 
-      // Draw edges
-      graphData.edges.forEach(e => {
-        const source = nodeMap.get(e.source);
-        const target = nodeMap.get(e.target);
-        if (!source || !target) return;
-
-        const rs = rotate3D(source.x, source.y, source.z, localRotation.x, localRotation.y);
-        const rt = rotate3D(target.x, target.y, target.z, localRotation.x, localRotation.y);
-        const ps = project(rs.x, rs.y, rs.z);
-        const pt = project(rt.x, rt.y, rt.z);
-
-        // Depth-based opacity
-        const avgZ = (rs.z + rt.z) / 2;
-        const opacity = 0.3 + (avgZ + 200) / 600 * 0.4;
-
-        ctx.strokeStyle = `rgba(74, 158, 255, ${opacity})`;
-        ctx.lineWidth = Math.min(e.count * 0.3, 3) * Math.min(ps.scale, pt.scale);
-        ctx.beginPath();
-        ctx.moveTo(ps.x, ps.y);
-        ctx.lineTo(pt.x, pt.y);
-        ctx.stroke();
-
-        // Arrow
-        const angle = Math.atan2(pt.y - ps.y, pt.x - ps.x);
-        const arrowSize = 8 * pt.scale;
-        const arrowDist = target.size * pt.scale + 5;
-        const arrowX = pt.x - Math.cos(angle) * arrowDist;
-        const arrowY = pt.y - Math.sin(angle) * arrowDist;
-        
-        ctx.fillStyle = `rgba(132, 132, 132, ${opacity})`;
-        ctx.beginPath();
-        ctx.moveTo(arrowX, arrowY);
-        ctx.lineTo(arrowX - arrowSize * Math.cos(angle - 0.4), arrowY - arrowSize * Math.sin(angle - 0.4));
-        ctx.lineTo(arrowX - arrowSize * Math.cos(angle + 0.4), arrowY - arrowSize * Math.sin(angle + 0.4));
-        ctx.closePath();
-        ctx.fill();
+      // Edge attraction
+      edgeObjects.forEach(({ src, tgt, count }) => {
+        const dx = tgt.x - src.x, dy = tgt.y - src.y;
+        const dist = Math.sqrt(dx*dx + dy*dy) + 1;
+        const restLen = (src.isSeed && tgt.isSeed) ? 260 : src.isSeed || tgt.isSeed ? 160 : 50;
+        const f = (dist - restLen) * 0.015;
+        if (!src.fixed) { src.vx += (dx/dist)*f; src.vy += (dy/dist)*f; }
+        if (!tgt.fixed) { tgt.vx -= (dx/dist)*f; tgt.vy -= (dy/dist)*f; }
       });
+    };
 
-      // Draw nodes
-      sortedNodes.forEach(n => {
-        const rotated = rotate3D(n.x, n.y, n.z, localRotation.x, localRotation.y);
-        const proj = project(rotated.x, rotated.y, rotated.z);
-        const screenRadius = n.size * proj.scale;
+    // ---- Draw ----
+    const drawEdge = (src, tgt) => {
+      const fs = toScreen(src.x, src.y), ts = toScreen(tgt.x, tgt.y);
+      const mx = (fs.x+ts.x)/2, my = (fs.y+ts.y)/2;
+      const dx = ts.x-fs.x, dy = ts.y-fs.y;
+      const cx = mx - dy*0.18, cy = my + dx*0.18;
+      ctx.beginPath();
+      ctx.moveTo(fs.x, fs.y);
+      ctx.quadraticCurveTo(cx, cy, ts.x, ts.y);
+      const bothSeeds = src.isSeed && tgt.isSeed;
+      const oneSeed = src.isSeed || tgt.isSeed;
+      ctx.strokeStyle = bothSeeds
+        ? 'rgba(244,114,182,0.22)'
+        : oneSeed
+          ? 'rgba(129,140,248,0.28)'
+          : 'rgba(99,102,241,0.14)';
+      ctx.lineWidth = bothSeeds ? 1.2 : oneSeed ? 0.9 : 0.5;
+      ctx.stroke();
+    };
 
-        const isHovered = hoveredNode === n;
-        const isDragged = draggedNode === n;
+    const drawNode = n => {
+      const s = toScreen(n.x, n.y);
+      const r = n.r * zoom;
+      const isHov = hoveredNodeRef.current === n;
 
-        // Depth-based brightness
-        const brightness = 0.6 + (rotated.z + 200) / 600 * 0.4;
-
-        // Glow
-        if (isHovered || isDragged) {
-          ctx.shadowBlur = 25;
-          ctx.shadowColor = '#4a9eff';
-        } else {
-          ctx.shadowBlur = 12 * proj.scale;
-          ctx.shadowColor = `rgba(74, 158, 255, ${brightness * 0.4})`;
-        }
-
-        // Node
-        ctx.beginPath();
-        ctx.arc(proj.x, proj.y, screenRadius, 0, 2 * Math.PI);
-        
-        const gradient = ctx.createRadialGradient(proj.x, proj.y, 0, proj.x, proj.y, screenRadius);
-        const alpha = (0.5 + n.importance * 0.5) * brightness;
-        gradient.addColorStop(0, `rgba(74, 158, 255, ${alpha})`);
-        gradient.addColorStop(1, `rgba(168, 85, 247, ${alpha})`);
-        ctx.fillStyle = gradient;
+      if (n.isSeed) {
+        // Pink glow for seeds
+        ctx.shadowBlur = isHov ? 30 : 18;
+        ctx.shadowColor = '#f472b6';
+        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI*2);
+        ctx.fillStyle = isHov ? '#fb7bb8' : '#ec4899';
         ctx.fill();
-
-        ctx.strokeStyle = isHovered || isDragged ? '#ffffff' : `rgba(74, 158, 255, ${brightness})`;
-        ctx.lineWidth = (isHovered || isDragged ? 3 : 2) * proj.scale;
+        ctx.strokeStyle = '#fda4cf'; ctx.lineWidth = 1.5;
         ctx.stroke();
-
         ctx.shadowBlur = 0;
 
-        // Label - show repo name only
-        ctx.fillStyle = `rgba(255, 255, 255, ${brightness * 0.9})`;
-        ctx.font = `${Math.max(9, 10 * proj.scale)}px Arial`;
+        const fs = Math.max(9, Math.min(11, 10 * zoom));
+        ctx.font = `bold ${fs}px Arial`;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(n.label, proj.x, proj.y - screenRadius - 8);
-      });
+        ctx.fillText(n.label, s.x, s.y - r - 5);
+      } else {
+        // Blue-purple small deps
+        ctx.shadowBlur = isHov ? 12 : 4;
+        ctx.shadowColor = '#818cf8';
+        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI*2);
+        ctx.fillStyle = isHov ? '#c7d2fe' : '#818cf8';
+        ctx.fill();
+        ctx.shadowBlur = 0;
 
+        if (isHov || zoom > 1.2) {
+          const fs = Math.max(8, 9 * zoom);
+          ctx.font = `${fs}px Arial`;
+          ctx.fillStyle = 'rgba(226,232,240,0.85)';
+          ctx.textAlign = 'center';
+          ctx.fillText(n.label, s.x, s.y - r - 4);
+        }
+      }
+    };
+
+    const animate = () => {
+      ctx.fillStyle = '#060d1a';
+      ctx.fillRect(0, 0, width, height);
+
+      runPhysics();
       frame++;
+
+      edgeObjects.forEach(e => drawEdge(e.src, e.tgt));
+      // Draw deps first, seeds on top
+      allNodes.filter(n => !n.isSeed).forEach(drawNode);
+      allNodes.filter(n => n.isSeed).forEach(drawNode);
+
       animationFrameRef.current = requestAnimationFrame(animate);
     };
 
@@ -641,14 +558,13 @@ const DeepFundingAnalyzer = () => {
       canvas.removeEventListener('mousemove', handleMouseMove);
       canvas.removeEventListener('mouseup', handleMouseUp);
       canvas.removeEventListener('mouseleave', handleMouseUp);
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
+      canvas.removeEventListener('wheel', handleWheel);
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
-  }, [graphData, draggedNode, hoveredNode]);
+  }, [graphData]);
 
   useEffect(() => {
-    if (activeTab === 'graph' && graphData.nodes.length > 0) {
+    if (activeTab === 'graph' && graphData.nodes?.length > 0) {
       const cleanup = renderGraph();
       return cleanup;
     }
@@ -1131,36 +1047,32 @@ const DeepFundingAnalyzer = () => {
                   />
                 </div>
 
-                {graphData.nodes.length > 0 && (
+                {graphData.nodes?.length > 0 && (
                   <div className="text-purple-300 text-sm">
-                    {graphData.nodes.length} nodes, {graphData.edges.length} edges
+                    {graphData.nodes.filter(n => n.isSeed).length} seed nodes, {graphData.nodes.filter(n => !n.isSeed).length} dependencies, {graphData.edges.length} edges
                   </div>
                 )}
               </div>
 
-              {graphData.nodes.length > 0 ? (
+              {graphData.nodes?.length > 0 ? (
                 <div className="bg-black/30 rounded-lg p-4 border border-white/10">
                   <canvas 
                     ref={canvasRef} 
                     className="w-full rounded-lg"
                     style={{ height: '700px', cursor: 'grab' }}
                   />
-                  <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="bg-purple-900/30 rounded-lg p-3">
-                      <div className="text-purple-300 text-xs mb-1">🖱️ Drag Nodes</div>
-                      <div className="text-white text-sm">Click and drag individual nodes</div>
+                      <div className="text-purple-300 text-xs mb-1">Drag Nodes</div>
+                      <div className="text-white text-sm">Click and drag any node to reposition</div>
                     </div>
                     <div className="bg-blue-900/30 rounded-lg p-3">
-                      <div className="text-blue-300 text-xs mb-1">🔄 Rotate View</div>
-                      <div className="text-white text-sm">Drag background to rotate 3D space</div>
+                      <div className="text-blue-300 text-xs mb-1">Pan View</div>
+                      <div className="text-white text-sm">Drag background to pan around</div>
                     </div>
                     <div className="bg-cyan-900/30 rounded-lg p-3">
-                      <div className="text-cyan-300 text-xs mb-1">📊 Visual Cues</div>
-                      <div className="text-white text-sm">Size = importance, brightness = depth</div>
-                    </div>
-                    <div className="bg-green-900/30 rounded-lg p-3">
-                      <div className="text-green-300 text-xs mb-1">🎨 Clean Design</div>
-                      <div className="text-white text-sm">Pure nodes and edges visualization</div>
+                      <div className="text-cyan-300 text-xs mb-1">Zoom</div>
+                      <div className="text-white text-sm">Scroll wheel to zoom in/out</div>
                     </div>
                   </div>
                 </div>
