@@ -1,0 +1,417 @@
+
+<style>
+h2.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+*{box-sizing:border-box;margin:0;padding:0}
+.wrap{padding:1.5rem 0;font-family:var(--font-sans)}
+.hdr{margin-bottom:1.25rem}
+.hdr h3{font-size:18px;font-weight:500;margin-bottom:4px}
+.hdr p{font-size:13px;color:var(--color-text-secondary)}
+
+.correction-banner{background:var(--color-background-danger);border:0.5px solid var(--color-border-danger);border-radius:var(--border-radius-lg);padding:12px 16px;margin-bottom:1.25rem}
+.correction-banner p{font-size:12px;color:var(--color-text-danger);line-height:1.7}
+.correction-banner strong{font-weight:500}
+
+.already-done{background:var(--color-background-success);border:0.5px solid var(--color-border-success);border-radius:var(--border-radius-lg);padding:14px 16px;margin-bottom:1.25rem}
+.already-done-title{font-size:11px;font-weight:500;color:var(--color-text-success);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px}
+.done-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px}
+.done-item{font-size:12px;color:var(--color-text-success);display:flex;align-items:flex-start;gap:6px;line-height:1.5}
+.done-item::before{content:"✓";flex-shrink:0;font-weight:600}
+
+.team-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:1.25rem}
+.member{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:10px 12px;border-top:3px solid}
+.m-soham{border-top-color:#7F77DD}
+.m-madhurima{border-top-color:#1D9E75}
+.m-debarshi{border-top-color:#BA7517}
+.m-rahul{border-top-color:#D85A30}
+.member-name{font-size:12px;font-weight:500;margin-bottom:1px}
+.member-role{font-size:11px;color:var(--color-text-secondary);margin-bottom:5px}
+.member-focus{font-size:11px;line-height:1.5;color:var(--color-text-primary)}
+
+.timeline{display:grid;grid-template-columns:repeat(5,1fr);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden;margin-bottom:1.25rem}
+.tl{padding:10px 8px;text-align:center;border-right:0.5px solid var(--color-border-tertiary)}
+.tl:last-child{border-right:none}
+.tl-h{font-size:10px;font-family:var(--font-mono);color:var(--color-text-secondary);margin-bottom:3px}
+.tl-l{font-size:11px;font-weight:500;line-height:1.3}
+.tl.p1 .tl-l{color:#7F77DD}
+.tl.p2 .tl-l{color:#1D9E75}
+.tl.p3 .tl-l{color:#BA7517}
+.tl.p4 .tl-l{color:#D85A30}
+.tl.p5 .tl-l{color:#185FA5}
+
+.sec-lbl{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--color-text-secondary);font-weight:500;margin:1.25rem 0 0.6rem}
+
+.phase{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden;margin-bottom:8px}
+.ph-hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--color-background-secondary);cursor:pointer;user-select:none}
+.ph-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.ph-title{font-size:13px;font-weight:500;flex:1}
+.ph-hrs{font-size:11px;font-family:var(--font-mono);color:var(--color-text-secondary)}
+.ph-tog{font-size:16px;color:var(--color-text-secondary);transition:transform .2s;min-width:16px;text-align:center}
+.ph-body{padding:12px 14px;display:none;border-top:0.5px solid var(--color-border-tertiary)}
+.ph-body.open{display:block}
+
+.parallel-bar{display:flex;gap:8px;margin-bottom:10px}
+.parallel-col{flex:1;border-radius:var(--border-radius-md);padding:10px 12px;border:0.5px solid var(--color-border-tertiary);background:var(--color-background-primary)}
+.parallel-col-title{font-size:10px;font-weight:500;letter-spacing:1px;text-transform:uppercase;margin-bottom:7px}
+.parallel-col-body{font-size:12px;color:var(--color-text-secondary);line-height:1.7}
+.parallel-col-body strong{color:var(--color-text-primary);font-weight:500}
+
+.step{margin-bottom:8px;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:11px 13px}
+.step:last-child{margin-bottom:0}
+.step-top{display:flex;align-items:flex-start;gap:8px}
+.step-num{font-size:10px;font-family:var(--font-mono);color:var(--color-text-secondary);min-width:22px;padding-top:2px}
+.step-body2{flex:1}
+.step-title{font-size:13px;font-weight:500;margin-bottom:4px}
+.step-desc{font-size:12px;color:var(--color-text-secondary);line-height:1.65;margin-bottom:7px}
+.owners{display:flex;flex-wrap:wrap;gap:4px}
+.ot{font-size:11px;padding:2px 7px;border-radius:20px;font-weight:500;border:0.5px solid}
+.ts{background:#EEEDFE;color:#3C3489;border-color:#AFA9EC}
+.tm{background:#E1F5EE;color:#085041;border-color:#5DCAA5}
+.td{background:#FAEEDA;color:#633806;border-color:#EF9F27}
+.tr{background:#FAECE7;color:#4A1B0C;border-color:#F0997B}
+@media(prefers-color-scheme:dark){
+.ts{background:#26215C;color:#AFA9EC;border-color:#534AB7}
+.tm{background:#04342C;color:#5DCAA5;border-color:#0F6E56}
+.td{background:#412402;color:#FAC775;border-color:#854F0B}
+.tr{background:#4A1B0C;color:#F0997B;border-color:#993C1D}}
+
+.note-box{display:flex;align-items:flex-start;gap:6px;font-size:11px;color:var(--color-text-secondary);background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:6px 10px;margin-top:6px;line-height:1.5}
+.code-snip{font-family:var(--font-mono);font-size:11px;background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:8px 12px;margin-top:7px;color:var(--color-text-primary);line-height:1.8;overflow-x:auto;white-space:pre}
+
+.deliverables{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:0.5rem}
+.del{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:11px;border:0.5px solid var(--color-border-tertiary)}
+.del-icon{font-size:16px;margin-bottom:4px}
+.del-title{font-size:12px;font-weight:500;margin-bottom:2px}
+.del-desc{font-size:11px;color:var(--color-text-secondary);line-height:1.5}
+</style>
+
+<h2 class="sr-only">Corrected DeepFunding final iteration plan — delta only, existing codebase preserved</h2>
+<div class="wrap">
+
+<div class="hdr">
+  <h3>Corrected plan — delta on top of existing repo</h3>
+  <p>You already have the GNN, the graph, the website. This is only what needs to change.</p>
+</div>
+
+<div class="correction-banner">
+  <p><strong>What was wrong with the previous plan:</strong> It treated everything as greenfield — re-ingesting data, rebuilding the graph, retraining the base GNN from scratch. That's all already done. The actual work is ~30% of what was planned. You're adding one new output head and one new UI tab on top of a working system.</p>
+</div>
+
+<div class="already-done">
+  <div class="already-done-title">Already done — do not redo any of this</div>
+  <div class="done-grid">
+    <div class="done-item">Polars ingestion pipeline (data_ingest.py)</div>
+    <div class="done-item">URL normalization + deduplication</div>
+    <div class="done-item">Dependency graph (graph_builder.py)</div>
+    <div class="done-item">GNN model trained on criticality scores</div>
+    <div class="done-item">nodes.csv + edges.csv + criticality_scores.csv</div>
+    <div class="done-item">React UI with 4 existing tabs</div>
+    <div class="done-item">PyVis dependency graph visualization</div>
+    <div class="done-item">Flask API skeleton (gnn_api.py)</div>
+    <div class="done-item">Vercel deployment already live</div>
+    <div class="done-item">StandardScaler + LabelEncoder pipeline</div>
+  </div>
+</div>
+
+<div class="team-row">
+  <div class="member m-soham"><div class="member-name">Soham</div><div class="member-role">AI/ML lead</div><div class="member-focus">Load existing GNN → freeze encoder → build + train originality head → run inference → export JSON</div></div>
+  <div class="member m-madhurima"><div class="member-name">Madhurima</div><div class="member-role">GNN guide</div><div class="member-focus">Review frozen encoder compatibility · validate synthetic score distribution · check head doesn't overfit 98 samples</div></div>
+  <div class="member m-debarshi"><div class="member-name">Debarshi</div><div class="member-role">Docs + data</div><div class="member-focus">Generate synthetic originality-predictions.csv · validate Σ=1 · write final iteration report chapter</div></div>
+  <div class="member m-rahul"><div class="member-name">Rahul</div><div class="member-role">Frontend + Blockchain</div><div class="member-focus">Add Originality tab to existing React app · wire JSON · update Vercel deploy · confirm submission format</div></div>
+</div>
+
+<div class="sec-lbl">Revised timeline — ~30 hours total, not 48</div>
+<div class="timeline">
+  <div class="tl p1"><div class="tl-h">Hrs 0–4</div><div class="tl-l">Synth data + load existing GNN</div></div>
+  <div class="tl p2"><div class="tl-h">Hrs 4–12</div><div class="tl-l">Freeze + train originality head</div></div>
+  <div class="tl p3"><div class="tl-h">Hrs 12–18</div><div class="tl-l">Inference + export JSON/CSV</div></div>
+  <div class="tl p4"><div class="tl-h">Hrs 18–26</div><div class="tl-l">React tab + deploy update</div></div>
+  <div class="tl p5"><div class="tl-h">Hrs 26–30</div><div class="tl-l">Report + polish + buffer</div></div>
+</div>
+
+<div class="sec-lbl">Steps — click to expand</div>
+<div id="phases"></div>
+
+<div class="sec-lbl">Final deliverables</div>
+<div class="deliverables">
+  <div class="del"><div class="del-icon">🧪</div><div class="del-title">originality-predictions.csv</div><div class="del-desc">98 repos, scores [0.22–0.80], synthetic from existing graph signals</div></div>
+  <div class="del"><div class="del-icon">🧠</div><div class="del-title">originality_head.pt</div><div class="del-desc">New trained head weights, frozen encoder untouched</div></div>
+  <div class="del"><div class="del-icon">🏆</div><div class="del-title">submission.csv</div><div class="del-desc">45 repos, Σ weights = 1.000 for Ethereum Ponds competition</div></div>
+  <div class="del"><div class="del-icon">📊</div><div class="del-title">originality_gnn.json</div><div class="del-desc">Bundled static JSON for React tab (no backend needed)</div></div>
+  <div class="del"><div class="del-icon">🌐</div><div class="del-title">Updated website</div><div class="del-desc">Existing site + new Originality tab, redeployed to same Vercel URL</div></div>
+  <div class="del"><div class="del-icon">📄</div><div class="del-title">Report update</div><div class="del-desc">New chapter on transfer learning + originality head added to Iteration 2 report</div></div>
+</div>
+
+</div>
+
+<script>
+const phases=[
+  {
+    title:"Phase 1 — Synthetic originality data generation",
+    hours:"Hrs 0–4",
+    color:"#7F77DD",
+    parallel:true,
+    steps:[
+      {
+        num:"1A",
+        title:"Generate originality-predictions.csv from existing graph signals",
+        desc:"You already have nodes.csv with out_degree, in_degree, PageRank, win_rate, avg_multiplier, num_jurors for all repos. Don't call GitHub API. Use these signals as originality proxies: originality correlates with uniqueness + juror confidence. Formula: raw = 0.3×(1−win_rate) + 0.3×pagerank_rank + 0.25×(1/out_degree_norm) + 0.15×num_jurors_norm. MinMax scale to [0.22, 0.80]. Export as originality-predictions.csv (98 rows).",
+        owners:["debarshi","soham"],
+        code:`# From existing nodes.csv — no API needed
+import polars as pl, numpy as np
+
+nodes = pl.read_csv("nodes.csv")
+# Compute raw originality proxy
+raw = (
+  0.30 * (1 - nodes["win_rate"]) +      # less dominant = more unique
+  0.30 * nodes["pagerank_norm"] +        # graph importance
+  0.25 * (1 - nodes["outdegree_norm"]) + # not just an aggregator
+  0.15 * nodes["num_jurors_norm"]        # evidence quality
+)
+# Scale to [0.22, 0.80]
+scaled = 0.22 + (raw - raw.min()) / (raw.max() - raw.min()) * 0.58
+nodes.with_columns(scaled.alias("originality")).select(
+  ["repo_url","originality"]
+).write_csv("originality-predictions.csv")`,
+        note:"Madhurima reviews distribution shape — should not be uniform or all clustered near one end. Debarshi documents the formula for the report."
+      }
+    ]
+  },
+  {
+    title:"Phase 2 — Load existing GNN encoder + freeze + add originality head",
+    hours:"Hrs 4–12",
+    color:"#1D9E75",
+    parallel:false,
+    steps:[
+      {
+        num:"2A",
+        title:"Load the trained GNN and verify encoder is intact",
+        desc:"Load your existing model checkpoint (the one trained on criticality scores). Inspect the architecture — it should be GraphSAGE encoder (3 layers, 32-dim output) + criticality head. Confirm the encoder forward pass produces 32-dim embeddings for all nodes. Madhurima verifies this matches the Iteration 2 GNN report architecture.",
+        owners:["soham","madhurima"],
+        code:`import torch
+from torch_geometric.nn import SAGEConv
+
+# Load your existing checkpoint
+checkpoint = torch.load("gnn_criticality.pt")
+encoder = checkpoint['encoder']  # adjust key to match your save format
+encoder.eval()
+
+# Verify embeddings
+with torch.no_grad():
+    emb = encoder(data.x, data.edge_index)
+print(f"Embeddings shape: {emb.shape}")  # should be [N, 32]`,
+        note:"If your checkpoint saves the whole model together, just slice off the encoder layers and re-attach. Madhurima knows the exact save format."
+      },
+      {
+        num:"2B",
+        title:"Freeze encoder weights + attach new originality head",
+        desc:"Freeze all encoder parameters so transfer learning preserves what was learned for criticality. Add a small new head: Linear(32→16) → ReLU → Linear(16→1) → Sigmoid. Only this head trains — the encoder stays frozen. This is the key transfer learning step.",
+        owners:["soham","madhurima"],
+        code:`# Freeze encoder
+for param in encoder.parameters():
+    param.requires_grad = False
+
+# New lightweight originality head
+class OriginalityHead(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc1 = torch.nn.Linear(32, 16)
+        self.fc2 = torch.nn.Linear(16, 1)
+        self.relu = torch.nn.ReLU()
+        self.sigmoid = torch.nn.Sigmoid()
+    def forward(self, emb):
+        return self.sigmoid(self.fc2(self.relu(self.fc1(emb)))).squeeze(-1)
+
+head = OriginalityHead()
+# Only head params are trainable
+optimizer = torch.optim.Adam(head.parameters(), lr=1e-3)`,
+        note:"Only ~500 trainable parameters. Trains in minutes, not hours."
+      },
+      {
+        num:"2C",
+        title:"Train originality head on synthetic labels",
+        desc:"Load originality-predictions.csv (from Step 1A) as supervision signal. Get frozen encoder embeddings for all 98 repos. Train head with MSE loss + optional KL divergence on per-parent group softmax. Run 100–150 epochs. With only 98 samples and a tiny head, this is fast — expect under 5 minutes on CPU.",
+        owners:["soham"],
+        code:`import torch.nn.functional as F
+
+labels = load_originality_labels()  # from originality-predictions.csv
+criterion = torch.nn.MSELoss()
+
+for epoch in range(150):
+    head.train()
+    with torch.no_grad():
+        emb = encoder(data.x, data.edge_index)
+    preds = head(emb[target_indices])
+    loss = criterion(preds, labels)
+    optimizer.zero_grad(); loss.backward(); optimizer.step()
+    if epoch % 30 == 0:
+        print(f"Epoch {epoch}: loss={loss.item():.4f}")
+
+torch.save(head.state_dict(), "originality_head.pt")`,
+        note:"Debarshi validates at the end: score distribution [0,1], no NaNs, no all-same values."
+      }
+    ]
+  },
+  {
+    title:"Phase 3 — Inference + softmax normalization + export outputs",
+    hours:"Hrs 12–18",
+    color:"#BA7517",
+    parallel:true,
+    steps:[
+      {
+        num:"3A",
+        title:"Run inference on all repos → per-parent softmax → submission.csv",
+        desc:"Run the frozen encoder + trained head on repos_to_predict.csv (all 98 repos). Apply softmax within each parent group so weights sum to exactly 1.0 per parent. This is the Ethereum Ponds competition constraint. Export submission.csv in format: repo, parent, weight. Debarshi validates Σ=1.000000 for each parent group.",
+        owners:["soham","debarshi"],
+        code:`import torch.nn.functional as F
+
+head.eval()
+encoder.eval()
+with torch.no_grad():
+    emb = encoder(data.x, data.edge_index)
+    raw_scores = head(emb)
+
+# Per-parent softmax — ensures Σ weights = 1.0 per group
+results = []
+for parent, group_indices in parent_groups.items():
+    group_scores = raw_scores[group_indices]
+    weights = F.softmax(group_scores, dim=0)
+    for i, idx in enumerate(group_indices):
+        results.append({
+          "repo": repo_urls[idx],
+          "parent": parent,
+          "weight": weights[i].item()
+        })
+
+import polars as pl
+pl.DataFrame(results).write_csv("submission.csv")
+
+# Validate
+for parent, grp in pl.DataFrame(results).group_by("parent"):
+    assert abs(grp["weight"].sum() - 1.0) < 1e-5, f"Σ ≠ 1 for {parent}"`,
+        note:null
+      },
+      {
+        num:"3B — PARALLEL",
+        title:"Export originality_gnn.json for React static bundling",
+        desc:"Merge originality scores with existing criticality_scores.csv (which Rahul already uses in the UI). Create a combined JSON for the new tab: [{repo, originality, weight, criticality, rank, tier}]. Rahul picks this up directly — no backend call needed. Debarshi runs the merge, Soham validates the data types.",
+        owners:["debarshi","soham"],
+        code:`# Merge with existing criticality scores
+orig = pl.read_csv("originality-predictions-gnn.csv")
+crit = pl.read_csv("criticality_scores.csv")  # already exists!
+
+combined = orig.join(crit, on="repo_url").with_columns([
+    pl.col("originality").rank(descending=True).alias("rank")
+]).sort("rank")
+
+combined.write_json("src/data/originality_gnn.json")
+# → drop straight into React src/data/ folder`,
+        note:"Rahul can start building the UI skeleton with mock data while this runs in parallel."
+      }
+    ]
+  },
+  {
+    title:"Phase 4 — Add Originality tab to existing React app",
+    hours:"Hrs 18–26",
+    color:"#D85A30",
+    parallel:false,
+    steps:[
+      {
+        num:"4A",
+        title:"Add Originality tab to App.jsx — reuse existing Recharts components",
+        desc:"Rahul adds 'Originality' to the TABS array in the existing App.jsx. The tab gets three components — all using Recharts which is already installed: (1) OriginalityTable: rank, repo, score, tier columns. (2) Score vs Criticality scatter: reuse existing scatter chart pattern from Visualizations tab. (3) Weight Allocation donut: for the competition submission weights. Soham or Madhurima available to answer any data structure questions.",
+        owners:["rahul"],
+        code:`// In App.jsx — minimal change
+const TABS = ["Generate", "Scores", "Originality", "Funding", "Visualizations"];
+
+// New file: src/components/Originality.jsx
+import ORIG_DATA from "../data/originality_gnn.json";
+import SUBMISSION from "../data/submission.json";
+
+// Reuse existing patterns — Recharts already installed
+import { ScatterChart, Scatter, PieChart, Pie } from "recharts";`,
+        note:"Rahul: copy the existing ScoresTab component structure as a template. Only the data source and column names change."
+      },
+      {
+        num:"4B",
+        title:"Update Vercel deployment — push to existing repo, same URL",
+        desc:"Since the site is already on Vercel with CI/CD from GitHub, Rahul just pushes the changes to main. Vercel auto-deploys. No new project setup needed — same URL, same config. Run npm run build locally first to catch any build errors before pushing. Total deploy time: ~5 minutes.",
+        owners:["rahul"],
+        code:`# Local build check first
+npm run build
+
+# Push to existing repo — Vercel auto-deploys
+git add src/data/originality_gnn.json src/data/submission.json
+git add src/components/Originality.jsx
+git add src/App.jsx
+git commit -m "feat: add Originality tab with GNN transfer learning outputs"
+git push origin main
+# Vercel picks it up automatically`,
+        note:null
+      }
+    ]
+  },
+  {
+    title:"Phase 5 — Report chapter + final validation",
+    hours:"Hrs 26–30",
+    color:"#185FA5",
+    parallel:true,
+    steps:[
+      {
+        num:"5A — PARALLEL",
+        title:"Debarshi writes final iteration report chapter",
+        desc:"New chapter covers: (1) why synthetic data was chosen over GitHub API — time constraint, existing graph signals as proxy. (2) Transfer learning rationale — encoder pre-trained on criticality, frozen to preserve learned graph structure. (3) Originality head architecture and training. (4) Softmax normalization for competition constraint. (5) Results table comparing originality vs criticality rankings. Madhurima reviews for technical accuracy.",
+        owners:["debarshi","madhurima"],
+        note:null
+      },
+      {
+        num:"5B — PARALLEL",
+        title:"Final validation checklist",
+        desc:"Soham: submission.csv Σ=1.000000 per parent, 45 repos present, no NaN weights. Debarshi: report version locked, all file names match deliverables list. Rahul: live Vercel URL tested on external device, all 5 tabs render, Originality tab loads JSON correctly. Madhurima: cross-check that originality rankings are plausible — high originality repos should be niche/unique, not the dominant hubs.",
+        owners:["soham","madhurima","debarshi","rahul"],
+        note:"The dominant hub repos (lighthouse, prysm, go-ethereum) should have LOWER originality scores since they are widely depended-upon aggregators — niche unique repos score higher. If this is inverted, revisit the synthetic formula in Step 1A."
+      }
+    ]
+  }
+];
+
+function tag(c,label){return`<span class="ot ${c}">${label}</span>`}
+const ownerMap={soham:["ts","Soham"],madhurima:["tm","Madhurima"],debarshi:["td","Debarshi"],rahul:["tr","Rahul"]};
+
+const container=document.getElementById("phases");
+phases.forEach((ph,pi)=>{
+  const div=document.createElement("div");
+  div.className="phase";
+  const stepsHtml=ph.steps.map(s=>`
+    <div class="step">
+      <div class="step-top">
+        <div class="step-num">${s.num}</div>
+        <div class="step-body2">
+          <div class="step-title">${s.title}</div>
+          <div class="step-desc">${s.desc}</div>
+          <div class="owners">${s.owners.map(o=>`<span class="ot ${ownerMap[o][0]}">${ownerMap[o][1]}</span>`).join("")}</div>
+          ${s.code?`<div class="code-snip">${s.code.replace(/</g,"&lt;").replace(/>/g,"&gt;")}</div>`:""}
+          ${s.note?`<div class="note-box"><span style="opacity:.5;flex-shrink:0">→</span>${s.note}</div>`:""}
+        </div>
+      </div>
+    </div>
+  `).join("");
+
+  div.innerHTML=`
+    <div class="ph-hdr" onclick="tog(${pi})">
+      <div class="ph-dot" style="background:${ph.color}"></div>
+      <div class="ph-title">${ph.title}${ph.parallel?` <span style="font-size:10px;color:var(--color-text-secondary);font-weight:400;margin-left:4px">· has parallel tracks</span>`:""}</div>
+      <div class="ph-hrs">${ph.hours}</div>
+      <div class="ph-tog" id="t${pi}">+</div>
+    </div>
+    <div class="ph-body" id="b${pi}"><div style="display:flex;flex-direction:column;gap:8px">${stepsHtml}</div></div>
+  `;
+  container.appendChild(div);
+});
+
+function tog(i){
+  const b=document.getElementById("b"+i),t=document.getElementById("t"+i);
+  const open=b.classList.toggle("open");
+  t.textContent=open?"−":"+";
+}
+tog(0); // open phase 1 by default
+</script>

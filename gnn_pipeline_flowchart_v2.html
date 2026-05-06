@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DeepFunding — Final Iteration Pipeline</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #070b14;
+  --surface:  #0d1424;
+  --border:   #1a2540;
+  --muted:    #3a4a6a;
+  --text:     #c8d8f0;
+  --dim:      #6a7a9a;
+
+  --blue:     #3b8bff;
+  --cyan:     #00d4ff;
+  --green:    #00e89a;
+  --purple:   #a855f7;
+  --pink:     #f472b6;
+  --amber:    #fbbf24;
+  --red:      #f87171;
+  --teal:     #2dd4bf;
+  --orange:   #fb923c;
+  --lime:     #a3e635;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(59,139,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,139,255,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 48px 24px 100px; }
+
+/* ── header ── */
+.header { text-align: center; margin-bottom: 50px; }
+.header-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: 4px; color: var(--blue);
+  text-transform: uppercase; margin-bottom: 14px;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+}
+.header-eyebrow::before, .header-eyebrow::after {
+  content: ''; flex: 1; max-width: 80px; height: 1px; background: var(--blue);
+}
+h1 {
+  font-size: clamp(26px, 5vw, 40px);
+  font-weight: 800; line-height: 1.1;
+  background: linear-gradient(135deg, #fff 0%, var(--cyan) 45%, var(--purple) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 12px;
+}
+.header-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; color: var(--dim);
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 14px;
+}
+.pill {
+  background: rgba(59,139,255,0.1); border: 1px solid rgba(59,139,255,0.25);
+  border-radius: 20px; padding: 3px 12px; font-size: 11px; color: var(--blue);
+}
+.pill.green { background: rgba(0,232,154,0.1); border-color: rgba(0,232,154,0.25); color: var(--green); }
+.pill.purple { background: rgba(168,85,247,0.1); border-color: rgba(168,85,247,0.25); color: var(--purple); }
+.pill.amber { background: rgba(251,191,36,0.1); border-color: rgba(251,191,36,0.25); color: var(--amber); }
+
+/* ── iteration banner ── */
+.iter-banner {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 0;
+  margin-bottom: 40px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+}
+.iter-col {
+  padding: 16px 20px;
+}
+.iter-col:first-child { border-right: 1px solid var(--border); background: rgba(59,139,255,0.04); }
+.iter-col:last-child { border-left: 1px solid var(--border); background: rgba(168,85,247,0.04); }
+.iter-divider {
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 16px; font-size: 22px; color: var(--muted);
+  background: rgba(255,255,255,0.02);
+}
+.iter-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--dim); margin-bottom: 6px;
+}
+.iter-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.iter-items { font-size: 11px; color: var(--dim); line-height: 1.9; }
+.iter-items span { color: var(--text); }
+
+/* ── data inputs callout ── */
+.data-callout {
+  background: linear-gradient(135deg, rgba(0,232,154,0.05), rgba(59,139,255,0.05));
+  border: 1px solid rgba(0,232,154,0.18);
+  border-radius: 12px; padding: 18px 22px; margin-bottom: 40px;
+}
+.data-callout-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--green); margin-bottom: 14px;
+}
+.data-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media(max-width:640px){ .data-grid { grid-template-columns: 1fr; } }
+.data-file {
+  background: rgba(0,0,0,0.3); border-radius: 8px; padding: 12px 16px;
+  border-left: 3px solid var(--green);
+}
+.data-file.blue { border-left-color: var(--blue); }
+.data-file.purple { border-left-color: var(--purple); }
+.data-file.amber { border-left-color: var(--amber); }
+.data-file-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; color: var(--green); font-weight: 700; margin-bottom: 5px;
+}
+.data-file.blue .data-file-name { color: var(--blue); }
+.data-file.purple .data-file-name { color: var(--purple); }
+.data-file.amber .data-file-name { color: var(--amber); }
+.data-file-desc { font-size: 12px; color: var(--dim); line-height: 1.6; }
+.data-file-stat {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: var(--cyan); margin-top: 6px;
+}
+
+/* ── pipeline ── */
+.pipeline { display: flex; flex-direction: column; gap: 0; }
+
+.phase-sep {
+  display: flex; align-items: center; gap: 14px;
+  margin: 36px 0 16px;
+}
+.phase-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.phase-title {
+  font-size: 10px; font-weight: 700; letter-spacing: 3px;
+  text-transform: uppercase; white-space: nowrap;
+}
+.phase-line { flex: 1; height: 1px; }
+
+/* ── step block ── */
+.step {
+  border-radius: 12px; padding: 0;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+  cursor: default;
+  animation: fadeUp 0.5s ease both;
+}
+.step:hover { transform: translateY(-2px); }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.step-header { display: flex; align-items: stretch; }
+.step-num-col {
+  display: flex; align-items: center; justify-content: center;
+  width: 52px; flex-shrink: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px; font-weight: 700;
+}
+.step-title-col { flex: 1; padding: 14px 18px 14px 0; }
+.step-badge {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 4px; margin-bottom: 5px;
+}
+.step-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 4px; opacity: 0.7;
+}
+.step-title { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.step-toggle {
+  display: flex; align-items: center; padding: 0 16px;
+  font-size: 18px; color: var(--dim);
+  background: none; border: none; cursor: pointer;
+  transition: color 0.2s;
+}
+.step-toggle:hover { color: var(--text); }
+
+.step-body {
+  border-top: 1px solid var(--border);
+  padding: 20px 20px 20px 52px;
+  display: none;
+}
+.step-body.open { display: block; }
+.step-desc { font-size: 13px; color: var(--dim); line-height: 1.8; margin-bottom: 14px; }
+.step-desc strong { color: var(--text); }
+.step-desc code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; background: rgba(255,255,255,0.06);
+  padding: 1px 6px; border-radius: 4px; color: var(--cyan);
+}
+
+.formula {
+  background: rgba(0,0,0,0.5);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--muted);
+  border-radius: 8px; padding: 14px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px; color: #93c5fd;
+  line-height: 1.9; white-space: pre-wrap;
+  margin-bottom: 14px; overflow-x: auto;
+}
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; padding: 3px 10px; border-radius: 20px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border); color: var(--text);
+}
+
+.mini-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 14px; }
+.mini-table th {
+  background: rgba(255,255,255,0.05);
+  padding: 8px 12px; text-align: left;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 1px; color: var(--dim);
+  text-transform: uppercase;
+}
+.mini-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  color: var(--dim); font-size: 12px;
+}
+.mini-table td:first-child { color: var(--text); font-weight: 600; }
+.mini-table code { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--green); }
+
+/* ── arrow ── */
+.arrow-conn {
+  display: flex; flex-direction: column; align-items: center; padding: 6px 0;
+}
+.arrow-conn .line { width: 2px; height: 24px; background: var(--border); }
+.arrow-conn .head {
+  width: 0; height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid var(--muted);
+}
+
+/* ── freeze badge ── */
+.freeze-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(59,139,255,0.1); border: 1px solid rgba(59,139,255,0.3);
+  border-radius: 6px; padding: 5px 12px;
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--blue);
+  margin-bottom: 12px;
+}
+.train-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(168,85,247,0.1); border: 1px solid rgba(168,85,247,0.3);
+  border-radius: 6px; padding: 5px 12px;
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--purple);
+  margin-bottom: 12px; margin-left: 8px;
+}
+
+/* ── split row ── */
+.split-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+@media(max-width:600px) { .split-row { grid-template-columns: 1fr; } }
+
+.split-card {
+  background: rgba(0,0,0,0.3); border-radius: 8px; padding: 14px 16px;
+  border: 1px solid var(--border);
+}
+.split-card-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.split-card-body { font-size: 12px; color: var(--dim); line-height: 1.8; }
+
+/* ── insight ── */
+.insight {
+  margin-top: 14px;
+  background: rgba(251,191,36,0.06);
+  border: 1px solid rgba(251,191,36,0.2);
+  border-radius: 8px; padding: 12px 16px;
+  font-size: 12px; color: #fde68a; line-height: 1.7;
+}
+.insight strong { color: var(--amber); }
+
+.info-box {
+  margin-top: 14px;
+  background: rgba(45,212,191,0.06);
+  border: 1px solid rgba(45,212,191,0.2);
+  border-radius: 8px; padding: 12px 16px;
+  font-size: 12px; color: #99f6e4; line-height: 1.7;
+}
+.info-box strong { color: var(--teal); }
+
+/* ── deliverables row ── */
+.deliverables {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  margin-top: 40px;
+}
+@media(max-width:700px) { .deliverables { grid-template-columns: 1fr; } }
+.del-card {
+  border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+  background: rgba(255,255,255,0.02); position: relative; overflow: hidden;
+}
+.del-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.del-card.comp::before { background: var(--amber); }
+.del-card.orig::before { background: var(--purple); }
+.del-card.deploy::before { background: var(--teal); }
+.del-num {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 2px;
+  text-transform: uppercase; margin-bottom: 8px;
+}
+.del-card.comp .del-num { color: var(--amber); }
+.del-card.orig .del-num { color: var(--purple); }
+.del-card.deploy .del-num { color: var(--teal); }
+.del-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.del-items { font-size: 11.5px; color: var(--dim); line-height: 1.9; }
+.del-items li { list-style: none; padding-left: 14px; position: relative; }
+.del-items li::before { content: '→'; position: absolute; left: 0; opacity: 0.5; }
+
+/* ── reuse table ── */
+.reuse-section {
+  margin-top: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden;
+}
+.reuse-header {
+  background: rgba(255,255,255,0.03);
+  padding: 14px 20px;
+  font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--dim); font-weight: 700;
+  border-bottom: 1px solid var(--border);
+}
+.reuse-cols { display: grid; grid-template-columns: 1fr 1fr; }
+@media(max-width:600px) { .reuse-cols { grid-template-columns: 1fr; } }
+.reuse-col { padding: 20px; }
+.reuse-col:first-child { border-right: 1px solid var(--border); }
+.reuse-col-title {
+  font-size: 12px; font-weight: 700; letter-spacing: 1px; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.reuse-item {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: 12px; color: var(--dim); margin-bottom: 8px; line-height: 1.5;
+}
+.reuse-item::before { content: '—'; flex-shrink: 0; margin-top: 1px; }
+
+/* ── timeline strip ── */
+.timeline {
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  margin-bottom: 40px; border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden;
+}
+@media(max-width:700px) { .timeline { grid-template-columns: repeat(3, 1fr); } }
+.tl-col {
+  padding: 14px 12px; border-right: 1px solid var(--border);
+  text-align: center;
+}
+.tl-col:last-child { border-right: none; }
+.tl-hours {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--dim); margin-bottom: 6px;
+}
+.tl-label { font-size: 11px; font-weight: 700; line-height: 1.4; }
+
+/* color classes */
+.c-blue   { --cc: var(--blue);   }
+.c-green  { --cc: var(--green);  }
+.c-purple { --cc: var(--purple); }
+.c-pink   { --cc: var(--pink);   }
+.c-amber  { --cc: var(--amber);  }
+.c-teal   { --cc: var(--teal);   }
+.c-orange { --cc: var(--orange); }
+.c-red    { --cc: var(--red);    }
+
+.step.c-blue   { box-shadow: 0 0 0 1px rgba(59,139,255,0.15); }
+.step.c-green  { box-shadow: 0 0 0 1px rgba(0,232,154,0.15);  }
+.step.c-purple { box-shadow: 0 0 0 1px rgba(168,85,247,0.15); }
+.step.c-pink   { box-shadow: 0 0 0 1px rgba(244,114,182,0.15);}
+.step.c-amber  { box-shadow: 0 0 0 1px rgba(251,191,36,0.15); }
+.step.c-teal   { box-shadow: 0 0 0 1px rgba(45,212,191,0.15); }
+.step.c-orange { box-shadow: 0 0 0 1px rgba(251,146,60,0.15); }
+
+.step.c-blue:hover   { box-shadow: 0 8px 32px rgba(59,139,255,0.15); }
+.step.c-green:hover  { box-shadow: 0 8px 32px rgba(0,232,154,0.15);  }
+.step.c-purple:hover { box-shadow: 0 8px 32px rgba(168,85,247,0.15); }
+.step.c-pink:hover   { box-shadow: 0 8px 32px rgba(244,114,182,0.15);}
+.step.c-amber:hover  { box-shadow: 0 8px 32px rgba(251,191,36,0.15); }
+.step.c-teal:hover   { box-shadow: 0 8px 32px rgba(45,212,191,0.15); }
+.step.c-orange:hover { box-shadow: 0 8px 32px rgba(251,146,60,0.15); }
+
+.step-num-col.c-blue   { background: rgba(59,139,255,0.1);  color: var(--blue);   }
+.step-num-col.c-green  { background: rgba(0,232,154,0.1);   color: var(--green);  }
+.step-num-col.c-purple { background: rgba(168,85,247,0.1);  color: var(--purple); }
+.step-num-col.c-pink   { background: rgba(244,114,182,0.1); color: var(--pink);   }
+.step-num-col.c-amber  { background: rgba(251,191,36,0.1);  color: var(--amber);  }
+.step-num-col.c-teal   { background: rgba(45,212,191,0.1);  color: var(--teal);   }
+.step-num-col.c-orange { background: rgba(251,146,60,0.1);  color: var(--orange); }
+
+.phase-dot.c-blue   { background: var(--blue);   }
+.phase-dot.c-green  { background: var(--green);  }
+.phase-dot.c-purple { background: var(--purple); }
+.phase-dot.c-pink   { background: var(--pink);   }
+.phase-dot.c-amber  { background: var(--amber);  }
+.phase-dot.c-teal   { background: var(--teal);   }
+.phase-dot.c-orange { background: var(--orange); }
+
+.phase-title.c-blue   { color: var(--blue);   }
+.phase-title.c-green  { color: var(--green);  }
+.phase-title.c-purple { color: var(--purple); }
+.phase-title.c-pink   { color: var(--pink);   }
+.phase-title.c-amber  { color: var(--amber);  }
+.phase-title.c-teal   { color: var(--teal);   }
+.phase-title.c-orange { color: var(--orange); }
+
+.phase-line.c-blue   { background: linear-gradient(90deg, var(--blue),   transparent); }
+.phase-line.c-green  { background: linear-gradient(90deg, var(--green),  transparent); }
+.phase-line.c-purple { background: linear-gradient(90deg, var(--purple), transparent); }
+.phase-line.c-pink   { background: linear-gradient(90deg, var(--pink),   transparent); }
+.phase-line.c-amber  { background: linear-gradient(90deg, var(--amber),  transparent); }
+.phase-line.c-teal   { background: linear-gradient(90deg, var(--teal),   transparent); }
+.phase-line.c-orange { background: linear-gradient(90deg, var(--orange), transparent); }
+
+.tl-col.c-blue   { border-top: 3px solid var(--blue);   }
+.tl-col.c-green  { border-top: 3px solid var(--green);  }
+.tl-col.c-purple { border-top: 3px solid var(--purple); }
+.tl-col.c-pink   { border-top: 3px solid var(--pink);   }
+.tl-col.c-amber  { border-top: 3px solid var(--amber);  }
+.tl-col.c-teal   { border-top: 3px solid var(--teal);   }
+.tl-col.c-orange { border-top: 3px solid var(--orange); }
+
+.tl-col.c-blue   .tl-label { color: var(--blue);   }
+.tl-col.c-green  .tl-label { color: var(--green);  }
+.tl-col.c-purple .tl-label { color: var(--purple); }
+.tl-col.c-pink   .tl-label { color: var(--pink);   }
+.tl-col.c-amber  .tl-label { color: var(--amber);  }
+.tl-col.c-teal   .tl-label { color: var(--teal);   }
+.tl-col.c-orange .tl-label { color: var(--orange); }
+
+.hint { font-size: 11px; color: var(--muted); margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
+
+.toolbar { display: flex; justify-content: flex-end; margin-bottom: 20px; }
+.expand-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: 1px;
+  background: rgba(59,139,255,0.1); border: 1px solid rgba(59,139,255,0.25);
+  color: var(--blue); border-radius: 6px; padding: 6px 14px;
+  cursor: pointer; transition: background 0.2s;
+}
+.expand-btn:hover { background: rgba(59,139,255,0.2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-eyebrow">Final Iteration · Mythologic Team · DeepFunding</div>
+    <h1>GNN Transfer Learning Pipeline<br>+ Originality Score Prediction</h1>
+    <div class="header-sub">
+      <span class="pill">GraphSAGE Encoder</span>
+      <span class="pill green">Transfer Learning</span>
+      <span class="pill purple">Dual Output Heads</span>
+      <span class="pill amber">Ethereum DeepFunding Competition</span>
+    </div>
+  </div>
+
+  <!-- ITERATION CONTEXT -->
+  <div class="iter-banner">
+    <div class="iter-col">
+      <div class="iter-label">Iterations 1 & 2 — Already Done ✓</div>
+      <div class="iter-title" style="color:var(--blue)">Base Pipeline</div>
+      <div class="iter-items">
+        → Juror dataset ingestion (Sep + Oct)<br>
+        → URL normalization + deduplication<br>
+        → Dependency graph construction<br>
+        → Heuristic criticality scores<br>
+        → <span>PageRank, degree, win/loss metrics</span><br>
+        → React UI + PyVis visualization
+      </div>
+    </div>
+    <div class="iter-divider">→</div>
+    <div class="iter-col">
+      <div class="iter-label">Final Iteration — This Pipeline</div>
+      <div class="iter-title" style="color:var(--purple)">Transfer Learning + Originality</div>
+      <div class="iter-items">
+        → Train GraphSAGE encoder on pairwise task<br>
+        → <span>Freeze encoder weights</span><br>
+        → Add originality regression head<br>
+        → Synthetic data augmentation<br>
+        → Generate <span>submission.csv</span> (competition)<br>
+        → Update + deploy website
+      </div>
+    </div>
+  </div>
+
+  <!-- 48-HOUR TIMELINE -->
+  <div class="timeline">
+    <div class="tl-col c-blue">
+      <div class="tl-hours">Hrs 0–8</div>
+      <div class="tl-label">Data Prep + Base GNN Train</div>
+    </div>
+    <div class="tl-col c-green">
+      <div class="tl-hours">Hrs 8–18</div>
+      <div class="tl-label">Transfer Learning + Originality Head</div>
+    </div>
+    <div class="tl-col c-purple">
+      <div class="tl-hours">Hrs 18–24</div>
+      <div class="tl-label">Generate Predictions + Submission</div>
+    </div>
+    <div class="tl-col c-amber">
+      <div class="tl-hours">Hrs 24–32</div>
+      <div class="tl-label">Update React UI</div>
+    </div>
+    <div class="tl-col c-teal">
+      <div class="tl-hours">Hrs 32–40</div>
+      <div class="tl-label">Deploy + Viva Prep</div>
+    </div>
+    <div class="tl-col c-orange">
+      <div class="tl-hours">Hrs 40–48</div>
+      <div class="tl-label">Buffer + Polish</div>
+    </div>
+  </div>
+
+  <!-- DATASETS -->
+  <div class="data-callout">
+    <div class="data-callout-title">📂 All Input Files &amp; Their Roles</div>
+    <div class="data-grid">
+      <div class="data-file">
+        <div class="data-file-name">📦 dataset_Sep_9_2025.zip + dataset_Oct_9_2025.zip</div>
+        <div class="data-file-desc">Juror pairwise comparisons (train.csv, ~807 rows merged). <strong>Base GNN training data</strong> — Bradley-Terry pairwise task on criticality.</div>
+        <div class="data-file-stat">807 rows · 8 columns · Sep + Oct merged</div>
+      </div>
+      <div class="data-file blue">
+        <div class="data-file-name">📄 repos_to_predict.csv</div>
+        <div class="data-file-desc">98 GitHub repo URLs needing originality scores. These are the <strong>Level-1 nodes</strong> — children of Ethereum parent.</div>
+        <div class="data-file-stat">98 rows · 1 column (repo URL)</div>
+      </div>
+      <div class="data-file purple">
+        <div class="data-file-name">📄 originality-predictions.csv</div>
+        <div class="data-file-desc">Pre-computed originality scores ∈ [0.22, 0.80] for 98 repos. Used as <strong>training labels</strong> for the new originality head.</div>
+        <div class="data-file-stat">98 rows · range [0.22, 0.80] · supervision signal</div>
+      </div>
+      <div class="data-file amber">
+        <div class="data-file-name">📄 sample_submission.csv (from Oct dataset)</div>
+        <div class="data-file-desc">Target format: <code>repo, parent, weight</code>. <strong>45 repos</strong>, parent = "ethereum", weights must <strong>sum to exactly 1.0</strong>.</div>
+        <div class="data-file-stat">45 rows · 3 columns · Σ weights = 1.000</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="expand-btn" onclick="toggleAll()">Expand All Steps ↓</button>
+  </div>
+
+  <div class="pipeline" id="pipeline">
+
+    <!-- ══════════════════════════════════════════ PHASE 1 -->
+    <div class="phase-sep">
+      <div class="phase-dot c-blue"></div>
+      <div class="phase-title c-blue">Phase 1 — Data Ingestion &amp; Graph Construction</div>
+      <div class="phase-line c-blue"></div>
+    </div>
+
+    <div class="step c-blue">
+      <div class="step-header">
+        <div class="step-num-col c-blue">01</div>
+        <div class="step-title-col">
+          <div class="step-label">Data Ingestion</div>
+          <div class="step-title">Load &amp; merge Sep + Oct juror datasets → normalized comparison DataFrame</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Using <strong>Polars</strong> (fast I/O), load both zip datasets and merge into a single
+          deduplicated DataFrame. Apply all normalization from Iteration 2: URL canonicalization,
+          drop self-loops, filter invalid multipliers.
+        </div>
+        <div class="formula">import polars as pl, zipfile
+
+def load_dataset(zip_path):
+    with zipfile.ZipFile(zip_path) as z:
+        with z.open("train.csv") as f:
+            return pl.read_csv(f)
+
+sep = load_dataset("dataset_Sep_9_2025.zip")
+oct = load_dataset("dataset_Oct_9_2025.zip")
+
+df = pl.concat([sep, oct]).unique()
+df = df.filter(
+    (pl.col("repo_a") != pl.col("repo_b")) &
+    (pl.col("multiplier") > 0)
+)
+# URL normalization
+for col in ["repo_a", "repo_b", "parent"]:
+    df = df.with_columns(
+        pl.col(col).str.to_lowercase().str.strip_chars("/").alias(col)
+    )
+
+print(f"Merged: {df.shape[0]} rows, {df['repo_a'].n_unique()} unique repos")</div>
+        <table class="mini-table">
+          <tr><th>Column</th><th>Type</th><th>Role</th></tr>
+          <tr><td>repo_a, repo_b</td><td>str</td><td>Compared repositories</td></tr>
+          <tr><td>parent</td><td>str</td><td>Dependency context</td></tr>
+          <tr><td>choice</td><td>int (1/2)</td><td>Which repo won</td></tr>
+          <tr><td>multiplier</td><td>float</td><td>Strength of preference (1.0–5.0)</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="arrow-conn"><div class="line"></div><div class="head"></div></div>
+
+    <div class="step c-blue">
+      <div class="step-header">
+        <div class="step-num-col c-blue">02</div>
+        <div class="step-title-col">
+          <div class="step-label">Graph Construction</div>
+          <div class="step-title">Build directed dependency graph — 8 node features per repo</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Reuse the graph construction pipeline from Iteration 2. Aggregate directed edges
+          (choice → direction, multiplier → weight). Compute the 8 node features that
+          were specified in the GNN report — these become the encoder's input <code>X</code>.
+        </div>
+        <table class="mini-table">
+          <tr><th>#</th><th>Feature</th><th>Formula</th><th>Captures</th></tr>
+          <tr><td>0</td><td>out_degree</td><td>count of outgoing edges</td><td>How many repos this beats</td></tr>
+          <tr><td>1</td><td>in_degree</td><td>count of incoming edges</td><td>How many repos beat this</td></tr>
+          <tr><td>2</td><td>mean_log_mult_won</td><td>mean(log(mult)) for wins</td><td>Strength of wins</td></tr>
+          <tr><td>3</td><td>mean_log_mult_lost</td><td>mean(log(mult)) for losses</td><td>Strength of losses</td></tr>
+          <tr><td>4</td><td>num_jurors</td><td>distinct jurors who compared this</td><td>Coverage / confidence</td></tr>
+          <tr><td>5</td><td>win_rate</td><td>wins / (wins + losses)</td><td>Overall performance</td></tr>
+          <tr><td>6</td><td>std_log_mult_won</td><td>std(log(mult)) for wins</td><td>Consistency</td></tr>
+          <tr><td>7</td><td>strength_of_schedule</td><td>mean win_rate of opponents</td><td>Quality of competition</td></tr>
+        </table>
+        <div class="formula">import networkx as nx
+import torch
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+
+G = nx.DiGraph()
+for row in df.iter_rows(named=True):
+    winner = row["repo_a"] if row["choice"] == 1 else row["repo_b"]
+    loser  = row["repo_b"] if row["choice"] == 1 else row["repo_a"]
+    w = float(row["multiplier"])
+    if G.has_edge(winner, loser):
+        G[winner][loser]["weight"] = (G[winner][loser]["weight"] + w) / 2
+    else:
+        G.add_edge(winner, loser, weight=w)
+
+# Build node feature matrix X ∈ R^{N×8}
+le = LabelEncoder().fit(list(G.nodes()))
+X_raw = compute_node_features(G, df)   # returns ndarray [N × 8]
+X = StandardScaler().fit_transform(X_raw)</div>
+        <div class="insight"><strong>Key reuse:</strong> This entire step is lifted directly from Iteration 2's <code>graph_builder.py</code> and <code>scoring.py</code>. The heuristic criticality scores also become an optional 9th feature for the encoder.</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════ PHASE 2 -->
+    <div class="phase-sep">
+      <div class="phase-dot c-green"></div>
+      <div class="phase-title c-green">Phase 2 — Base GNN Training (Criticality Task)</div>
+      <div class="phase-line c-green"></div>
+    </div>
+
+    <div class="step c-green">
+      <div class="step-header">
+        <div class="step-num-col c-green">03</div>
+        <div class="step-title-col">
+          <div class="step-label">Model Architecture</div>
+          <div class="step-title">GraphSAGE encoder — 3 layers, BN, residuals, dropout → 32-dim embeddings</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Implement the GraphSAGE backbone exactly as specified in the GNN report. Input: 8-dim
+          node features. Output: 32-dim embeddings per node. This encoder is trained on the
+          <strong>criticality/pairwise ranking task</strong> first, then its weights are frozen
+          before adding the originality head.
+        </div>
+        <div class="formula">import torch.nn as nn, torch.nn.functional as F
+from torch_geometric.nn import SAGEConv
+
+class GraphSAGEEncoder(nn.Module):
+    def __init__(self, in_ch=8, hidden=64, out=32, layers=3, dropout=0.3):
+        super().__init__()
+        self.dropout = dropout
+        self.convs, self.bns, self.res = nn.ModuleList(), nn.ModuleList(), nn.ModuleList()
+        dims = [in_ch] + [hidden]*(layers-1) + [out]
+        for i in range(layers):
+            self.convs.append(SAGEConv(dims[i], dims[i+1]))
+            self.bns.append(nn.BatchNorm1d(dims[i+1]))
+            self.res.append(
+                nn.Linear(dims[i], dims[i+1]) if dims[i] != dims[i+1] else nn.Identity()
+            )
+
+    def forward(self, x, edge_index):
+        h = x
+        for conv, bn, res_proj in zip(self.convs, self.bns, self.res):
+            h_new = F.relu(bn(conv(h, edge_index)))
+            h_new = F.dropout(h_new, p=self.dropout, training=self.training)
+            h = h_new + res_proj(h)   # residual connection
+        return h   # [N × 32]</div>
+      </div>
+    </div>
+
+    <div class="arrow-conn"><div class="line"></div><div class="head"></div></div>
+
+    <div class="step c-green">
+      <div class="step-header">
+        <div class="step-num-col c-green">04</div>
+        <div class="step-title-col">
+          <div class="step-label">Pairwise Training</div>
+          <div class="step-title">Bradley-Terry BCE loss on juror comparisons → save encoder checkpoint</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Train the encoder + pairwise head using Bradley-Terry BCE loss. Each juror comparison
+          <code>(repo_a, repo_b, choice, multiplier)</code> forms a training pair. The model learns
+          to assign scalar strength scores consistent with juror preferences. Run for
+          <strong>~50–100 epochs only</strong> (not full convergence) — enough for the encoder to
+          learn meaningful graph structure before freezing.
+        </div>
+        <div class="formula">class BaseGNN(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.encoder = GraphSAGEEncoder(in_ch=8, hidden=64, out=32)
+        self.score_head = nn.Sequential(
+            nn.Linear(32, 16), nn.ReLU(), nn.Linear(16, 1)   # scalar strength
+        )
+        # Pairwise head: concat embs of (a, b), predict P(a beats b)
+        self.pair_head = nn.Sequential(
+            nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 1), nn.Sigmoid()
+        )
+
+    def forward(self, x, edge_index, pairs):
+        h = self.encoder(x, edge_index)           # [N × 32]
+        h_a = h[pairs[:, 0]]                      # [B × 32]
+        h_b = h[pairs[:, 1]]                      # [B × 32]
+        p_ab = self.pair_head(torch.cat([h_a, h_b], dim=1))  # P(a>b)
+        return p_ab, h
+
+# Training loop (50-100 epochs — fast, get encoder weights)
+opt = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-4)
+for epoch in range(100):
+    model.train()
+    p_ab, _ = model(graph.x, graph.edge_index, pair_tensor)
+    loss = F.binary_cross_entropy(p_ab.squeeze(), labels, weight=mult_weights)
+    loss.backward(); opt.step(); opt.zero_grad()
+
+# Save encoder weights
+torch.save(model.encoder.state_dict(), "encoder_base.pt")</div>
+        <div class="insight"><strong>Why only 50–100 epochs?</strong> You don't need a perfectly converged criticality model. You need the encoder to have learned the graph topology and repo relationship structure. Even partial training gives embeddings far superior to random initialization — that's the transfer learning value.</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════ PHASE 3 -->
+    <div class="phase-sep">
+      <div class="phase-dot c-purple"></div>
+      <div class="phase-title c-purple">Phase 3 — Transfer Learning (Originality Head)</div>
+      <div class="phase-line c-purple"></div>
+    </div>
+
+    <div class="step c-purple">
+      <div class="step-header">
+        <div class="step-num-col c-purple">05</div>
+        <div class="step-title-col">
+          <div class="step-label">Freeze + New Head</div>
+          <div class="step-title">Load encoder checkpoint → freeze weights → attach originality regression head</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          This is the core transfer learning step. The encoder's learned representations
+          of repository relationships are preserved. Only the new originality head is trained —
+          a lightweight MLP that maps 32-dim embeddings to originality scores.
+        </div>
+        <div style="margin-bottom:12px">
+          <span class="freeze-badge">🧊 FROZEN — encoder_base.pt weights (not updated)</span>
+          <span class="train-badge">⚡ TRAINABLE — new originality head only</span>
+        </div>
+        <div class="formula">class OriginalityGNN(nn.Module):
+    def __init__(self, encoder_path="encoder_base.pt"):
+        super().__init__()
+
+        # ── Load and FREEZE the base encoder ──────────────────────────
+        self.encoder = GraphSAGEEncoder(in_ch=8, hidden=64, out=32)
+        self.encoder.load_state_dict(torch.load(encoder_path))
+        for param in self.encoder.parameters():
+            param.requires_grad = False   # ← FREEZE
+        self.encoder.eval()
+
+        # ── NEW: Originality regression head (trainable) ───────────────
+        self.originality_head = nn.Sequential(
+            nn.Linear(32, 16),
+            nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(16, 1),
+            nn.Sigmoid()    # raw score ∈ (0, 1)
+        )
+
+    def forward(self, x, edge_index, level1_mask):
+        with torch.no_grad():
+            h = self.encoder(x, edge_index)    # frozen encoder [N × 32]
+        h_l1  = h[level1_mask]                 # Level-1 nodes only [M × 32]
+        raw   = self.originality_head(h_l1)    # [M × 1]
+        # ── Softmax per parent group → weights sum to 1 ───────────────
+        weights = F.softmax(raw.squeeze(-1), dim=0)
+        return weights, raw   # weights ∈ [0,1] summing to 1</div>
+        <div class="info-box"><strong>Transfer learning story for your viva:</strong> The encoder has already learned "what makes a repo structurally important" from 807 juror comparisons across Sep and Oct. By freezing it, we preserve this knowledge while teaching the new head a different but related concept — originality. This is analogous to using a pre-trained ImageNet encoder for a new classification task.</div>
+      </div>
+    </div>
+
+    <div class="arrow-conn"><div class="line"></div><div class="head"></div></div>
+
+    <div class="step c-purple">
+      <div class="step-header">
+        <div class="step-num-col c-purple">06</div>
+        <div class="step-title-col">
+          <div class="step-label">Synthetic Data + Labels</div>
+          <div class="step-title">Use originality-predictions.csv + synthetic augmentation as training targets</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          The 98-repo originality scores in <code>originality-predictions.csv</code> are your
+          primary supervision signal. To avoid overfitting on 98 samples, augment with
+          synthetic pairwise comparisons derived from those scores.
+        </div>
+        <div class="formula">import pandas as pd, numpy as np, torch
+
+# Load ground-truth originality labels
+orig_df = pd.read_csv("originality-predictions.csv")
+repos   = orig_df["repo"].tolist()
+y_orig  = torch.tensor(orig_df["originality"].values, dtype=torch.float)
+
+# Normalize to sum = 1 (target distribution for softmax output)
+y_norm  = y_orig / y_orig.sum()
+
+# ── Synthetic augmentation ──────────────────────────────────────────
+# Generate pairwise soft labels: if orig(A) > orig(B), A should have higher weight
+pairs, pair_labels = [], []
+for i in range(len(repos)):
+    for j in range(i+1, len(repos)):
+        diff = y_orig[i] - y_orig[j]
+        # Soft label: sigmoid of score difference scaled
+        label = torch.sigmoid(diff * 5.0).item()
+        pairs.append((i, j))
+        pair_labels.append(label)
+
+# This gives you ~4,753 synthetic training pairs from 98 repos
+# Combined loss: MSE on normalized scores + BCE on synthetic pairwise labels</div>
+        <div class="insight"><strong>Why synthetic augmentation?</strong> 98 training samples is too sparse for reliable gradient updates. Pairwise labels derived from the originality scores are mathematically consistent (if orig(A)=0.80 &gt; orig(B)=0.22, then P(A more original) ≈ 0.97). This gives ~4,753 training pairs while staying true to the original labels.</div>
+      </div>
+    </div>
+
+    <div class="arrow-conn"><div class="line"></div><div class="head"></div></div>
+
+    <div class="step c-purple">
+      <div class="step-header">
+        <div class="step-num-col c-purple">07</div>
+        <div class="step-title-col">
+          <div class="step-label">Originality Training Loop</div>
+          <div class="step-title">MSE + KL loss → Adam → early stopping → best originality checkpoint</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Only the originality head parameters are updated. The frozen encoder runs in <code>eval()</code>
+          mode throughout. Use combined MSE + KL divergence loss with 80/20 train/val split
+          (stratified by originality quartile to preserve distribution).
+        </div>
+        <div class="formula">model = OriginalityGNN("encoder_base.pt").to(DEVICE)
+
+# Only optimize the originality head (encoder is frozen)
+opt   = torch.optim.Adam(
+    model.originality_head.parameters(), lr=5e-4, weight_decay=1e-4
+)
+sched = torch.optim.lr_scheduler.ReduceLROnPlateau(
+    opt, patience=15, factor=0.5, min_lr=1e-6
+)
+
+def combined_loss(weights, y_norm, λ_kl=0.4):
+    # MSE: weights should be proportional to normalized originality
+    L_mse = F.mse_loss(weights, y_norm)
+    # KL: output distribution should match originality distribution
+    L_kl  = F.kl_div(weights.log().clamp(-10), y_norm, reduction="batchmean")
+    return L_mse + λ_kl * L_kl
+
+best_val, patience_ctr = 1e9, 0
+for epoch in range(500):
+    model.originality_head.train()
+    weights, _ = model(graph.x, graph.edge_index, level1_mask)
+    loss = combined_loss(weights[train_idx], y_norm[train_idx])
+    loss.backward(); opt.step(); opt.zero_grad()
+
+    model.originality_head.eval()
+    with torch.no_grad():
+        w, _ = model(graph.x, graph.edge_index, level1_mask)
+        val_loss = F.mse_loss(w[val_idx], y_norm[val_idx]).item()
+
+    sched.step(val_loss)
+    if val_loss < best_val:
+        best_val = val_loss
+        torch.save(model.originality_head.state_dict(), "originality_head_best.pt")
+        patience_ctr = 0
+    else:
+        patience_ctr += 1
+    if patience_ctr >= 40: break
+
+print(f"Best val MSE: {best_val:.6f}")</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════ PHASE 4 -->
+    <div class="phase-sep">
+      <div class="phase-dot c-amber"></div>
+      <div class="phase-title c-amber">Phase 4 — Dual Output Generation</div>
+      <div class="phase-line c-amber"></div>
+    </div>
+
+    <div class="step c-amber">
+      <div class="step-header">
+        <div class="step-num-col c-amber">08</div>
+        <div class="step-title-col">
+          <div class="step-label">Competition Output</div>
+          <div class="step-title">submission.csv — 45 repos, parent="ethereum", Σ weights = 1.0</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Load both checkpoints (encoder + originality head), run inference on the 45 repos from
+          <code>test.csv</code>, apply softmax normalization, sanity-check constraints, export.
+          This is the <strong>Ethereum DeepFunding competition submission</strong>.
+        </div>
+        <div class="formula">test_df = pd.read_csv("dataset_Oct_9_2025/test.csv")  # 45 repos
+
+# Load trained model
+model = OriginalityGNN("encoder_base.pt")
+model.originality_head.load_state_dict(
+    torch.load("originality_head_best.pt")
+)
+model.eval()
+
+with torch.no_grad():
+    weights, raw = model(graph.x, graph.edge_index, level1_mask)
+
+# Map to 45 test repos (subset of 98)
+test_weights = []
+for repo in test_df["repo"]:
+    idx = repo_to_idx[normalize_url(repo)]
+    test_weights.append(weights[idx].item())
+
+test_weights = np.array(test_weights)
+test_weights /= test_weights.sum()  # re-normalize to exactly 1.0
+
+# ── Sanity checks ─────────────────────────────────────────────────
+assert abs(test_weights.sum() - 1.0) < 1e-6, "Weights must sum to 1"
+assert all(w > 0 for w in test_weights),      "All weights must be positive"
+
+# ── Export ────────────────────────────────────────────────────────
+submission = pd.DataFrame({
+    "repo":   test_df["repo"].tolist(),
+    "parent": ["ethereum"] * 45,
+    "weight": test_weights.round(8)
+})
+submission.to_csv("submission.csv", index=False)
+print("✅ submission.csv written")</div>
+        <table class="mini-table" style="margin-top:14px">
+          <tr><th>repo (example)</th><th>parent</th><th>weight (expected range)</th></tr>
+          <tr><td>argotorg/fe</td><td>ethereum</td><td>~0.030 (high originality)</td></tr>
+          <tr><td>ethereum/go-ethereum</td><td>ethereum</td><td>~0.010 (widely depended upon)</td></tr>
+          <tr><td>eth-infinitism/account-abstraction</td><td>ethereum</td><td>~0.005 (specialized)</td></tr>
+          <tr><td><strong>ALL 45 repos SUM</strong></td><td>—</td><td><strong>1.0000000</strong></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="arrow-conn"><div class="line"></div><div class="head"></div></div>
+
+    <div class="step c-amber">
+      <div class="step-header">
+        <div class="step-num-col c-amber">09</div>
+        <div class="step-title-col">
+          <div class="step-label">Originality Output</div>
+          <div class="step-title">originality-predictions.csv — 98 repos, individual originality scores ∈ [0,1]</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Generate originality scores for all 98 repos from <code>repos_to_predict.csv</code>.
+          These are <strong>not</strong> normalized to sum to 1 — they are individual scores
+          reflecting how original each repo's contribution is within the Ethereum ecosystem.
+          Used by the website dashboard and separate leaderboard.
+        </div>
+        <div class="formula">predict_df = pd.read_csv("repos_to_predict.csv")  # 98 repos
+
+# raw sigmoid outputs — not softmaxed — individual originality
+raw_scores = raw.squeeze().cpu().numpy()  # [98,] ∈ (0,1)
+
+# Map repo URLs to scores
+orig_out = []
+for repo in predict_df["repo"]:
+    idx = repo_to_idx[normalize_url(repo)]
+    orig_out.append(float(raw_scores[idx]))
+
+pd.DataFrame({
+    "repo":        predict_df["repo"],
+    "originality": orig_out
+}).to_csv("originality-predictions-gnn.csv", index=False)
+
+print("✅ originality-predictions-gnn.csv written")</div>
+        <div class="info-box"><strong>Note:</strong> <code>raw</code> (sigmoid output, not softmaxed) gives individual scores that reflect absolute originality. <code>weights</code> (softmax output) gives relative allocation summing to 1. The website shows both: a bar chart of originality scores and a pie/allocation view of weights.</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════ PHASE 5 -->
+    <div class="phase-sep">
+      <div class="phase-dot c-teal"></div>
+      <div class="phase-title c-teal">Phase 5 — Website Update</div>
+      <div class="phase-line c-teal"></div>
+    </div>
+
+    <div class="step c-teal">
+      <div class="step-header">
+        <div class="step-num-col c-teal">10</div>
+        <div class="step-title-col">
+          <div class="step-label">React UI Update</div>
+          <div class="step-title">Add Originality tab — scores table, comparison chart, weight allocation</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Update the existing React application to add a new <strong>Originality</strong> tab
+          alongside the existing Generate / Scores / Funding / Visualizations tabs.
+          Pre-compute and bundle the GNN outputs as static JSON to avoid any backend dependency.
+        </div>
+        <div class="split-row">
+          <div class="split-card">
+            <div class="split-card-title" style="color:var(--teal)">New UI Components</div>
+            <div class="split-card-body">
+              → <strong>Originality scores table</strong> (rank, repo, score, tier)<br>
+              → <strong>Score vs Criticality scatter</strong> (2D comparison)<br>
+              → <strong>Weight allocation donut chart</strong> (competition submission viz)<br>
+              → <strong>Transfer learning architecture diagram</strong> (for viva)
+            </div>
+          </div>
+          <div class="split-card">
+            <div class="split-card-title" style="color:var(--green)">Reuse From Existing UI</div>
+            <div class="split-card-body">
+              → All existing tabs unchanged<br>
+              → Recharts library (already installed)<br>
+              → Color scheme and Tailwind classes<br>
+              → Export to CSV / JSON buttons<br>
+              → Tier classification display
+            </div>
+          </div>
+        </div>
+        <div class="formula">// New tab in App.jsx
+const TABS = ["Generate", "Scores", "Originality", "Funding", "Visualizations"];
+
+// Static data (no backend needed at viva)
+import ORIGINALITY_DATA from "./data/originality_gnn.json";
+import SUBMISSION_DATA  from "./data/submission.json";
+
+// originality_gnn.json format:
+// [{ repo, originality, weight, criticality, rank }, ...]</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════ PHASE 6 -->
+    <div class="phase-sep">
+      <div class="phase-dot c-orange"></div>
+      <div class="phase-title c-orange">Phase 6 — Deployment</div>
+      <div class="phase-line c-orange"></div>
+    </div>
+
+    <div class="step c-orange">
+      <div class="step-header">
+        <div class="step-num-col c-orange">11</div>
+        <div class="step-title-col">
+          <div class="step-label">Deployment Strategy</div>
+          <div class="step-title">Static React → Vercel (5 min) · Flask backend optional</div>
+        </div>
+        <button class="step-toggle" onclick="toggle(this)">+</button>
+      </div>
+      <div class="step-body">
+        <div class="step-desc">
+          Since all GNN inference runs offline and outputs are pre-computed,
+          the React frontend can be deployed as a <strong>fully static site</strong>.
+          No Flask backend required at the viva — all data is bundled as JSON.
+        </div>
+        <table class="mini-table">
+          <tr><th>Option</th><th>Time</th><th>Requires</th><th>Best For</th></tr>
+          <tr><td><code>Vercel (static)</code></td><td>~10 min</td><td>npm run build → vercel deploy</td><td>✅ Recommended for viva</td></tr>
+          <tr><td><code>Netlify</code></td><td>~10 min</td><td>drag-drop build folder</td><td>✅ Backup option</td></tr>
+          <tr><td><code>Render.com (Flask)</code></td><td>~2 hrs</td><td>Dockerfile + requirements.txt</td><td>If live API needed</td></tr>
+          <tr><td><code>Local only</code></td><td>0 min</td><td>npm start</td><td>If viva is on your laptop</td></tr>
+        </table>
+        <div class="formula"># Build and deploy to Vercel (static)
+npm run build                    # creates /build folder
+npx vercel --prod                # deploy to live URL
+
+# Your viva URL: https://deepfunding-mythologic.vercel.app
+# Share with examiners before the presentation
+
+# ── If Flask backend needed (optional) ───────────────────────────
+# Procfile: web: gunicorn gnn_api:app
+# render.com → New Web Service → connect GitHub repo</div>
+        <div class="insight"><strong>Recommendation:</strong> Bundle <code>submission.csv</code>, <code>originality-predictions-gnn.csv</code>, and <code>nodes.csv</code> as static JSON files in <code>src/data/</code>. The React app reads them at build time. Zero backend, zero deployment risk, instant loading. The Flask API can still run locally for the viva demo if needed.</div>
+      </div>
+    </div>
+
+    <!-- DELIVERABLES SUMMARY -->
+    <div class="deliverables">
+      <div class="del-card comp">
+        <div class="del-num">🏆 Deliverable 1</div>
+        <div class="del-title">Competition Submission</div>
+        <ul class="del-items">
+          <li>submission.csv</li>
+          <li>45 repos, parent="ethereum"</li>
+          <li>Σ weights = 1.000000</li>
+          <li>GNN-predicted weights</li>
+          <li>Upload to DeepFunding portal</li>
+        </ul>
+      </div>
+      <div class="del-card orig">
+        <div class="del-num">🧠 Deliverable 2</div>
+        <div class="del-title">Originality Scores</div>
+        <ul class="del-items">
+          <li>originality-predictions-gnn.csv</li>
+          <li>98 repos with scores ∈ [0,1]</li>
+          <li>Transfer learning output</li>
+          <li>Displayed in website</li>
+          <li>Separate leaderboard submission</li>
+        </ul>
+      </div>
+      <div class="del-card deploy">
+        <div class="del-num">🌐 Deliverable 3</div>
+        <div class="del-title">Deployed Website</div>
+        <ul class="del-items">
+          <li>Live Vercel URL</li>
+          <li>New Originality tab</li>
+          <li>All 3 iterations integrated</li>
+          <li>Share with examiners</li>
+          <li>Works offline as fallback</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- REUSE TABLE -->
+    <div class="reuse-section" style="margin-top: 32px">
+      <div class="reuse-header">♻️ What to Reuse from Previous Iterations vs. What's New</div>
+      <div class="reuse-cols">
+        <div class="reuse-col">
+          <div class="reuse-col-title" style="color:var(--green)">✅ Reuse As-Is (Iterations 1 &amp; 2)</div>
+          <div class="reuse-item">Polars ingestion pipeline (data_ingest.py)</div>
+          <div class="reuse-item">URL normalization + deduplication logic</div>
+          <div class="reuse-item">Graph builder (graph_builder.py)</div>
+          <div class="reuse-item">Heuristic criticality scoring (scoring.py)</div>
+          <div class="reuse-item">GraphSAGE encoder architecture (3-layer, BN, residuals)</div>
+          <div class="reuse-item">All 4 existing React UI tabs</div>
+          <div class="reuse-item">PyVis dependency graph visualization</div>
+          <div class="reuse-item">StandardScaler + LabelEncoder pipeline</div>
+          <div class="reuse-item">Adam + ReduceLROnPlateau + early stopping</div>
+          <div class="reuse-item">Flask API skeleton (gnn_api.py)</div>
+        </div>
+        <div class="reuse-col">
+          <div class="reuse-col-title" style="color:var(--purple)">🆕 New in Final Iteration</div>
+          <div class="reuse-item">Transfer learning: freeze encoder, train new head</div>
+          <div class="reuse-item">Originality regression head (Linear 32→16→1 + Sigmoid)</div>
+          <div class="reuse-item">Softmax normalization per parent group</div>
+          <div class="reuse-item">Synthetic pairwise augmentation (~4,753 pairs)</div>
+          <div class="reuse-item">MSE + KL divergence combined loss</div>
+          <div class="reuse-item">Dual output: submission.csv + originality CSV</div>
+          <div class="reuse-item">New "Originality" tab in React UI</div>
+          <div class="reuse-item">Score vs Criticality scatter chart</div>
+          <div class="reuse-item">Vercel deployment with static JSON bundles</div>
+          <div class="reuse-item">Competition-format validation (Σ = 1.0 check)</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end pipeline -->
+</div><!-- end wrap -->
+
+<script>
+function toggle(btn) {
+  const body = btn.closest('.step').querySelector('.step-body');
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open');
+  btn.textContent = isOpen ? '+' : '−';
+}
+
+let allOpen = false;
+function toggleAll() {
+  allOpen = !allOpen;
+  document.querySelectorAll('.step-body').forEach(b => b.classList.toggle('open', allOpen));
+  document.querySelectorAll('.step-toggle').forEach(b => b.textContent = allOpen ? '−' : '+');
+  document.querySelector('.expand-btn').textContent =
+    allOpen ? 'Collapse All ↑' : 'Expand All Steps ↓';
+}
+
+document.querySelectorAll('.step').forEach((s, i) => {
+  s.style.animationDelay = `${i * 0.06}s`;
+});
+</script>
+</body>
+</html>
