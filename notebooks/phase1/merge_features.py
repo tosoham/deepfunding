@@ -14,6 +14,7 @@ PHASE1 = ROOT / "notebooks" / "phase1"
 NODES = PHASE1 / "nodes.csv"
 GH = PHASE1 / "github_features.csv"
 DD = PHASE1 / "depsdev_features.csv"
+CONTENT = PHASE1 / "content_features.csv"
 TARGET = ROOT / "repos_to_predict.csv"
 OUT = PHASE1 / "features_merged.csv"
 
@@ -37,11 +38,13 @@ def main() -> None:
     nodes = pl.read_csv(NODES)
     github = pl.read_csv(GH)
     deps = pl.read_csv(DD)
+    content = pl.read_csv(CONTENT)
 
     merged = (
         target.join(nodes, on="repo", how="left")
         .join(github, on="repo", how="left")
         .join(deps, on="repo", how="left")
+        .join(content, on="repo", how="left")
     )
 
     merged = merged.with_columns(pl.col("repo").is_in(nodes["repo"]).alias("in_graph"))

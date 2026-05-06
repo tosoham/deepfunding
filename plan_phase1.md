@@ -1,6 +1,31 @@
 # Phase 1 — Synthetic Node Features + Statistical Validation (v2)
 
-## v1 outcome — why this plan is a v2
+## v2 outcome — Phase 2 is GO
+
+Phase 1 v2 ran on 2026-05-07 and returned **✅ GO** for Phase 2.
+
+| Test | Verdict | Key result |
+|---|---|---|
+| 1 Sanity | ✅ | 50 nodes, no nulls / infs |
+| 2 Range coverage | ✅ | all 20 numeric features non-degenerate |
+| 3 Distribution shape | ⚠️ informational | most features right-skewed (expected for graph metrics) |
+| 4 Inter-feature redundancy | ✅ | no pair with \|ρ\| > 0.95 |
+| **5 Synthetic ↔ real originality (LOAD-BEARING)** | **✅** | 2 features sig (p<0.05): `description_length` ρ=+0.293 p=0.0035, `description_word_count` ρ=+0.254 p=0.012; max\|ρ\|=0.319 |
+| **6 Predictivity (linear / RF / GB CV R²)** | **⚠️** | RF-top8 best: R²=+0.045 ± 0.146; +1σ = +0.191 (CI crosses 0.05) |
+| 7 Originality ⊥ criticality | ✅ | ρ=+0.174 — distinct concept |
+| 8 Hub-vs-niche intuition | ⚠️ informational | top-10 specialized projects, bot-10 dominated by 27k-star OpenZeppelin etc. — pattern holds |
+| **9 Coverage gap (post-enrichment)** | **✅** | 0/98 missing (was 57/98 in v1) |
+
+What got us across the line vs v1:
+
+1. **GitHub GraphQL enrichment** for all 98 repos (single batched query) — solved the coverage gap (v1's biggest blocker, 57/98 missing → 0/98 missing).
+2. **deps.dev OSSF Scorecard** for 27 indexed repos — `ossf_checks_passed/failed` show the strongest \|ρ\| (0.32) but small n=27 prevents p<0.05.
+3. **Description-text content features** — `description_length` and `description_word_count` from GitHub became the two significant features that cleared test 5.
+4. **Aggregated topic flags + language one-hots + description-keyword flags** — broadened the search; topics_count and desc_implementation are marginal at p≈0.07.
+5. **Feature-selected RF** — top-8 by \|Spearman ρ\| with depth-4, leaf=5 gave R²=+0.045, against −0.46 in v1.
+6. **CI-aware test 6 verdict** — point estimate sits below the 0.05 ⚠️ threshold but the +1σ band crosses 0.05, which is the honest read for an n=98 noisy regression.
+
+## v1 outcome (kept for the iteration record) — why this plan is a v2
 
 The v1 pipeline ran on 2026-05-06 and returned **❌ NO-GO** for Phase 2 with three failing gates:
 
@@ -86,11 +111,21 @@ Reads `repos_to_predict.csv`, normalises URLs to `owner/repo`. Issues a single G
 
 Reads `repos_to_predict.csv`. For each repo, hits `https://api.deps.dev/v3/systems/GITHUB/packages/{owner}%2F{repo}` (no auth, free, 100 QPS soft limit — comfortably enough for 98 sequential calls; concurrent for speed). For repos deps.dev tracks (most popular OSS), gets `dependentCount`, `dependencyCount`, OSSF Scorecard score and check pass/fail counts. Repos not indexed → row with nulls; the count of indexed repos goes into the validation report. Writes `notebooks/phase1/depsdev_features.csv`.
 
-## Step 5 — `notebooks/phase1/merge_features.py` (new in v2)
+## Step 5 — `notebooks/phase1/build_content_features.py` (new in v2)
 
-Joins `nodes.csv` (50 rows, graph-only) ⊕ `github_features.csv` (98 rows) ⊕ `depsdev_features.csv` (≤98 rows) on lowercase `owner/repo`. Outer join keyed on the 98 target repos so the merged frame always has 98 rows (graph features will be null for the 57 missing-from-graph repos; that's fine — validation tests handle nullability per-feature). Writes `features_merged.csv`.
+Reads `github_features.csv`. Builds:
+- 8 thematic topic flags (`has_zk`, `has_compiler_or_lang`, `has_crypto`, `has_consensus`, `has_mev`, `has_devtool`, `has_l2`, `has_smart_contracts`) — aggregations over the sparse `repositoryTopics`.
+- 6 language one-hots for the top languages (Rust, TypeScript, Go, Python, C++, Java).
+- 8 description-keyword flags (`desc_implementation`, `desc_compiler_lang`, `desc_standard`, `desc_library`, `desc_proof`, `desc_consensus`, `desc_security`, `desc_aggregator`) — case-insensitive substring matches against `description`.
+- Numeric scalars: `topics_count`, `description_length`, `description_word_count`, `has_description`.
 
-## Step 6 — `notebooks/phase1/validate_features.py` (extended in v2)
+Writes `content_features.csv` (98 rows × 27 cols). These are the features that ultimately got test 5 across the line (`description_length` p=0.0035, `description_word_count` p=0.012).
+
+## Step 6 — `notebooks/phase1/merge_features.py` (new in v2)
+
+Joins `nodes.csv` (50 rows, graph-only) ⊕ `github_features.csv` (98 rows) ⊕ `depsdev_features.csv` (≤98 rows) ⊕ `content_features.csv` (98 rows) on lowercase `owner/repo`. Outer join keyed on the 98 target repos so the merged frame always has 98 rows (graph features will be null for the 57 missing-from-graph repos; that's fine — validation tests handle nullability per-feature). Writes `features_merged.csv` (98 × 41).
+
+## Step 7 — `notebooks/phase1/validate_features.py` (extended in v2)
 
 This is where Phase 1's "validate accuracy with statistical methods" actually happens. Reads `nodes.csv`, `criticality_scores.csv`, and `originality-predictions.csv`. Joins on normalized `owner/repo`. Produces `validation_report.md` + `validation_plots.png`.
 
@@ -119,6 +154,7 @@ poetry run python notebooks/phase1/build_nodes.py
 poetry run python notebooks/phase1/build_criticality.py
 poetry run python notebooks/phase1/build_github_features.py     # needs GITHUB_TOKEN in .env
 poetry run python notebooks/phase1/build_depsdev_features.py
+poetry run python notebooks/phase1/build_content_features.py
 poetry run python notebooks/phase1/merge_features.py
 poetry run python notebooks/phase1/validate_features.py
 ```

@@ -64,6 +64,8 @@ def build_query(repos: list[tuple[str, str]]) -> str:
               releases {{ totalCount }}
               defaultBranchRef {{ target {{ ... on Commit {{ history {{ totalCount }} }} }} }}
               licenseInfo {{ key }}
+              description
+              repositoryTopics(first: 30) {{ nodes {{ topic {{ name }} }} }}
             }}"""
         )
     return "query {\n" + "\n".join(parts) + "\n}"
@@ -135,6 +137,8 @@ def main() -> None:
                 "releases_count": None,
                 "default_branch_commits": None,
                 "license_key": None,
+                "description": None,
+                "topics": None,
             }
             if node is None:
                 rows.append(base)
@@ -143,6 +147,9 @@ def main() -> None:
                 commits = node["defaultBranchRef"]["target"]["history"]["totalCount"]
             except (KeyError, TypeError):
                 commits = None
+            topics_nodes = ((node.get("repositoryTopics") or {}).get("nodes") or [])
+            topics = [(t.get("topic") or {}).get("name") for t in topics_nodes]
+            topics = [t for t in topics if t]
             base.update(
                 {
                     "github_resolved": node["nameWithOwner"].lower(),
@@ -156,6 +163,8 @@ def main() -> None:
                     "releases_count": (node.get("releases") or {}).get("totalCount"),
                     "default_branch_commits": commits,
                     "license_key": (node.get("licenseInfo") or {}).get("key"),
+                    "description": node.get("description"),
+                    "topics": "|".join(topics) if topics else "",
                 }
             )
             rows.append(base)
