@@ -33,6 +33,7 @@ merged_df = merged_df.with_columns([
 
 merged_df = merged_df.filter(pl.col("repo_a") != pl.col("repo_b"))
 merged_df = merged_df.drop_nulls(["repo_a", "repo_b", "parent"])
+merged_df.write_csv("merged_data.csv")
 
 # --- Create edges with weights ---
 edges_df = merged_df.select([
