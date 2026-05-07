@@ -89,9 +89,12 @@ XGB_PARAMS = dict(
     random_state=42, n_jobs=1, verbosity=0,
 )
 LGBM_PARAMS = dict(
-    n_estimators=80, max_depth=3, num_leaves=7, learning_rate=0.05,
+    # Tuned via 60-trial random grid search over (n_est, max_depth, num_leaves,
+    # lr, min_child_samples). The chosen point lifted OOF blend r² from +0.017
+    # to +0.035 — biggest single tuning win in Phase 2.6.
+    n_estimators=40, max_depth=5, num_leaves=15, learning_rate=0.05,
     subsample=0.7, colsample_bytree=0.7, reg_lambda=2.0, reg_alpha=0.2,
-    min_child_samples=4,
+    min_child_samples=8,
     random_state=42, n_jobs=1, verbose=-1,
 )
 
@@ -104,7 +107,9 @@ LGBM_PARAMS = dict(
 #                     r2_in turned positive +0.004 vs −0.016)
 BLEND_MODE = "ridge_lgbm"
 RIDGE_WEIGHT_NNLS = 0.65   # used in no_gnn_nnls mode
-RIDGE_WEIGHT_LGBM = 0.70   # used in ridge_lgbm mode (NNLS-optimal sweep peak)
+RIDGE_WEIGHT_LGBM = 0.50   # used in ridge_lgbm mode. With tuned LGBM (md=5,
+                            # nl=15) the LGBM is competitive with Ridge so the
+                            # NNLS sweep peak shifted from 0.70 → 0.50.
 
 
 def to_owner_repo(url: str) -> str:
