@@ -21,11 +21,14 @@ import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.linear_model import RidgeCV
 from xgboost import XGBRegressor
+from lightgbm import LGBMRegressor
 
 from train_encoder import EdgeAwareEncoder
 from train_originality import (
     BLEND_ALPHAS,
     BLEND_MODE,
+    LGBM_PARAMS,
+    RIDGE_WEIGHT_LGBM,
     RIDGE_WEIGHT_NNLS,
     USE_FIXED_BLEND_ALPHA,
     USE_XGB,
@@ -195,8 +198,15 @@ def main() -> None:
     ridge.fit(head_features[train_idx], label_arr[train_idx])
     ridge_pred = np.clip(ridge.predict(head_features), LABEL_MIN, LABEL_MAX)
 
-    # Tier 3a: optional XGBoost ensemble
-    if USE_XGB:
+    # Tier 3a: tree-based ensemble (XGBoost or LightGBM)
+    if BLEND_MODE == "ridge_lgbm":
+        lgbm = LGBMRegressor(**LGBM_PARAMS)
+        lgbm.fit(head_features[train_idx], label_arr[train_idx])
+        lgbm_pred = np.clip(lgbm.predict(head_features), LABEL_MIN, LABEL_MAX)
+        pred_originality = RIDGE_WEIGHT_LGBM * ridge_pred + (1 - RIDGE_WEIGHT_LGBM) * lgbm_pred
+        print(f"B1: averaged {len(SEEDS_B1)} seeds | B2: Ridge L2 α={ridge.alpha_:g} | "
+              f"blend: {RIDGE_WEIGHT_LGBM:.2f} Ridge + {1-RIDGE_WEIGHT_LGBM:.2f} LGBM")
+    elif USE_XGB:
         xgb = XGBRegressor(**XGB_PARAMS)
         xgb.fit(head_features[train_idx], label_arr[train_idx])
         xgb_pred = np.clip(xgb.predict(head_features), LABEL_MIN, LABEL_MAX)
