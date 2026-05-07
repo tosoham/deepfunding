@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ScatterChart, Scatter } from 'recharts';
-import { Download, Upload, Play, FileText, TrendingUp, GitBranch, Network, Cpu } from 'lucide-react';
+import { Download, Upload, Play, FileText, TrendingUp, GitBranch, Network, Cpu, Sparkles } from 'lucide-react';
 import GNNRankingTab from './components/GNNRankingTab';
+import OriginalityTab from './components/OriginalityTab';
 
 const SEED_REPOS = [
   "a16z/helios", "alloy-rs/alloy", "apeworx/ape", "chainsafe/lodestar",
@@ -647,7 +648,7 @@ const DeepFundingAnalyzer = () => {
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto">
-          {['generate', 'scores', 'funding', 'visualizations', 'graph', 'gnn'].map(tab => (
+          {['generate', 'scores', 'funding', 'visualizations', 'graph', 'gnn', 'originality'].map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -657,8 +658,9 @@ const DeepFundingAnalyzer = () => {
                   : 'bg-white/10 text-purple-200 hover:bg-white/20'
               }`}
             >
-              {tab === 'graph' && <Network className="inline mr-2" size={16} />}
-              {tab === 'gnn'   && <Cpu     className="inline mr-2" size={16} />}
+              {tab === 'graph'       && <Network   className="inline mr-2" size={16} />}
+              {tab === 'gnn'         && <Cpu       className="inline mr-2" size={16} />}
+              {tab === 'originality' && <Sparkles  className="inline mr-2" size={16} />}
               {tab === 'gnn' ? 'GNN Ranking' : tab.charAt(0).toUpperCase() + tab.slice(1)}
             </button>
           ))}
@@ -1089,6 +1091,11 @@ const DeepFundingAnalyzer = () => {
         {/* GNN Ranking Tab */}
         {activeTab === 'gnn' && (
           <GNNRankingTab trainingData={trainingData} />
+        )}
+
+        {/* Originality Tab — Phase 2.6 frozen-encoder + Ridge+LGBM ensemble */}
+        {activeTab === 'originality' && (
+          <OriginalityTab />
         )}
 
       </div>
