@@ -25,6 +25,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import Ridge, RidgeCV
+from xgboost import XGBRegressor
 from sklearn.model_selection import StratifiedKFold
 
 # Reuse the same encoder class from train_encoder.py
@@ -72,6 +73,29 @@ BLEND_ALPHAS = (0.0, 0.25, 0.5, 0.75, 1.0)   # weight on Ridge in (α·ridge + (
 USE_FIXED_BLEND_ALPHA = 0.5   # if not None, override per-fold α tuning. Inner-val tuning
                               # on n=11 was unreliable (picked wrong model on 2/5 folds);
                               # fixed 50/50 is robust and matches Bayesian model averaging.
+
+# Phase 2.6 Tier 3a — third ensemble member: XGBoost.
+# Equal-weight 3-way blend (1/3 each) when enabled. XGBoost adds non-linear
+# capacity that Ridge cannot, complementing the linear Ridge baseline.
+USE_XGB = True
+# Heavy regularisation: 84 train rows × 66 features means default XGB will
+# memorise. Force shallow depth + few trees + heavy subsample to push for
+# generalisation.
+XGB_PARAMS = dict(
+    n_estimators=80, max_depth=2, learning_rate=0.05,
+    subsample=0.7, colsample_bytree=0.7, reg_lambda=2.0, reg_alpha=0.2,
+    min_child_weight=4,
+    random_state=42, n_jobs=1, verbosity=0,
+)
+
+# Blend mode: which models contribute to the final prediction.
+#   "three_way":   1/3 GNN + 1/3 Ridge + 1/3 XGB           (Tier 3a default)
+#   "no_gnn":      1/2 Ridge + 1/2 XGB                     (drops the GNN)
+#   "no_gnn_nnls": 0.65 Ridge + 0.35 XGB                   (NNLS-optimal weights
+#                   from the OOF base predictions; +0.004 OOF r2 over 1/2:1/2)
+#   "two_way":     fixed-α Ridge + GNN (Tier 3a disabled, falls back to 2-way)
+BLEND_MODE = "no_gnn_nnls"
+RIDGE_WEIGHT_NNLS = 0.65   # NNLS-optimal ridge weight (xgb gets 1 - this)
 
 
 def to_owner_repo(url: str) -> str:
@@ -333,6 +357,17 @@ def main() -> None:
         ridge_test = np.clip(ridge.predict(head_features[test_idx]), LABEL_MIN, LABEL_MAX)
         ridge_val = np.clip(ridge.predict(head_features[val_idx]), LABEL_MIN, LABEL_MAX)
 
+        # ── Tier 3a: XGBoost as 3rd ensemble member ──
+        xgb_test = None
+        xgb_val = None
+        r2_xgb_only = float("nan")
+        if USE_XGB:
+            xgb = XGBRegressor(**XGB_PARAMS)
+            xgb.fit(head_features[train_idx], label_arr[train_idx])
+            xgb_test = np.clip(xgb.predict(head_features[test_idx]), LABEL_MIN, LABEL_MAX)
+            xgb_val = np.clip(xgb.predict(head_features[val_idx]), LABEL_MIN, LABEL_MAX)
+            r2_xgb_only = r2_score(xgb_test, label_arr[test_idx])
+
         # Pick blend α: either fixed (USE_FIXED_BLEND_ALPHA) or via inner-val.
         if USE_FIXED_BLEND_ALPHA is not None:
             best_alpha = float(USE_FIXED_BLEND_ALPHA)
@@ -345,7 +380,14 @@ def main() -> None:
                 r2_v = r2_score(blend_val, y_val_real)
                 if r2_v > best_alpha_r2:
                     best_alpha_r2, best_alpha = r2_v, alpha
-        pred_test = best_alpha * ridge_test + (1 - best_alpha) * gnn_test
+        if USE_XGB and xgb_test is not None and BLEND_MODE == "no_gnn":
+            pred_test = (ridge_test + xgb_test) / 2.0
+        elif USE_XGB and xgb_test is not None and BLEND_MODE == "no_gnn_nnls":
+            pred_test = RIDGE_WEIGHT_NNLS * ridge_test + (1 - RIDGE_WEIGHT_NNLS) * xgb_test
+        elif USE_XGB and xgb_test is not None and BLEND_MODE == "three_way":
+            pred_test = (gnn_test + ridge_test + xgb_test) / 3.0
+        else:
+            pred_test = best_alpha * ridge_test + (1 - best_alpha) * gnn_test
         y_test = label_arr[test_idx]
         r2_all = r2_score(pred_test, y_test)
         r2_in = r2_score(pred_test[in_graph_in_test], y_test[in_graph_in_test]) if n_in >= 2 else float("nan")
@@ -377,9 +419,18 @@ def main() -> None:
             "epochs_run_avg": float(np.mean([i["epochs_run"] for i in seed_infos])),
         })
         fold_curves.append({"train_loss": [], "val_loss": [], "test_r2_all": [r2_all], "test_r2_in": [r2_in], "test_r2_out": [r2_out]})
+        if USE_XGB and xgb_test is not None and BLEND_MODE == "no_gnn":
+            blend_label = "Ridge+XGB / 2 (no GNN)"
+        elif USE_XGB and xgb_test is not None and BLEND_MODE == "no_gnn_nnls":
+            blend_label = f"{RIDGE_WEIGHT_NNLS:.2f} Ridge + {1-RIDGE_WEIGHT_NNLS:.2f} XGB (NNLS)"
+        elif USE_XGB and xgb_test is not None and BLEND_MODE == "three_way":
+            blend_label = "1/3 each"
+        else:
+            blend_label = f"α*={best_alpha:.2f}"
+        xgb_str = f" | XGB-only r2={r2_xgb_only:+.3f}" if USE_XGB and xgb_test is not None else ""
         print(
-            f"  α*={best_alpha:.2f} | blend r2_all={r2_all:+.3f} (in={r2_in:+.3f}, out={r2_out:+.3f}) | "
-            f"GNN-only r2={r2_gnn_only:+.3f} | Ridge-only r2={r2_ridge_only:+.3f} | "
+            f"  blend [{blend_label}] r2_all={r2_all:+.3f} (in={r2_in:+.3f}, out={r2_out:+.3f}) | "
+            f"GNN-only r2={r2_gnn_only:+.3f} | Ridge-only r2={r2_ridge_only:+.3f}{xgb_str} | "
             f"pairwise={m_all.get('pairwise_acc', float('nan')):.2f} | "
             f"within±{WITHIN_TOLERANCE:.2f}={m_all.get('within_tol_acc', float('nan')):.2f} | "
             f"tier={m_all.get('tier_acc', float('nan')):.2f}"

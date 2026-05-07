@@ -20,11 +20,16 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.linear_model import RidgeCV
+from xgboost import XGBRegressor
 
 from train_encoder import EdgeAwareEncoder
 from train_originality import (
     BLEND_ALPHAS,
+    BLEND_MODE,
+    RIDGE_WEIGHT_NNLS,
     USE_FIXED_BLEND_ALPHA,
+    USE_XGB,
+    XGB_PARAMS,
     HEAD_DROPOUT,
     HEAD_HIDDEN_1,
     HEAD_HIDDEN_2,
@@ -190,22 +195,38 @@ def main() -> None:
     ridge.fit(head_features[train_idx], label_arr[train_idx])
     ridge_pred = np.clip(ridge.predict(head_features), LABEL_MIN, LABEL_MAX)
 
-    # Pick blend α: either fixed or via inner-val tuning (same as CV script)
-    if USE_FIXED_BLEND_ALPHA is not None:
-        best_alpha = float(USE_FIXED_BLEND_ALPHA)
-        best_alpha_r2 = float("nan")
-        alpha_msg = f"fixed α*={best_alpha:.2f} (no inner-val tuning)"
+    # Tier 3a: optional XGBoost ensemble
+    if USE_XGB:
+        xgb = XGBRegressor(**XGB_PARAMS)
+        xgb.fit(head_features[train_idx], label_arr[train_idx])
+        xgb_pred = np.clip(xgb.predict(head_features), LABEL_MIN, LABEL_MAX)
+        if BLEND_MODE == "no_gnn":
+            pred_originality = (ridge_pred + xgb_pred) / 2.0
+            print(f"B1: averaged {len(SEEDS_B1)} seeds | B2: Ridge L2 α={ridge.alpha_:g} | "
+                  f"blend: Ridge+XGB / 2 (no GNN)")
+        elif BLEND_MODE == "no_gnn_nnls":
+            pred_originality = RIDGE_WEIGHT_NNLS * ridge_pred + (1 - RIDGE_WEIGHT_NNLS) * xgb_pred
+            print(f"B1: averaged {len(SEEDS_B1)} seeds | B2: Ridge L2 α={ridge.alpha_:g} | "
+                  f"blend: {RIDGE_WEIGHT_NNLS:.2f} Ridge + {1-RIDGE_WEIGHT_NNLS:.2f} XGB (NNLS-optimal)")
+        else:
+            pred_originality = (gnn_pred + ridge_pred + xgb_pred) / 3.0
+            print(f"B1: averaged {len(SEEDS_B1)} seeds | B2: Ridge L2 α={ridge.alpha_:g} | "
+                  f"3a: XGBoost — equal 1/3 blend (GNN+Ridge+XGB)")
     else:
-        y_val_real = label_arr[val_idx]
-        best_alpha, best_alpha_r2 = 0.5, -float("inf")
-        for alpha in BLEND_ALPHAS:
-            blend_val = alpha * ridge_pred[val_idx] + (1 - alpha) * gnn_pred[val_idx]
-            r2_v = r2_score(blend_val, y_val_real)
-            if r2_v > best_alpha_r2:
-                best_alpha_r2, best_alpha = r2_v, alpha
-        alpha_msg = f"inner-val tuned α*={best_alpha:.2f} (val R²={best_alpha_r2:+.3f})"
-    pred_originality = best_alpha * ridge_pred + (1 - best_alpha) * gnn_pred
-    print(f"B1: averaged {len(SEEDS_B1)} seeds | B2: Ridge L2 α={ridge.alpha_:g}, {alpha_msg}")
+        if USE_FIXED_BLEND_ALPHA is not None:
+            best_alpha = float(USE_FIXED_BLEND_ALPHA)
+            alpha_msg = f"fixed α*={best_alpha:.2f}"
+        else:
+            y_val_real = label_arr[val_idx]
+            best_alpha, best_alpha_r2 = 0.5, -float("inf")
+            for alpha in BLEND_ALPHAS:
+                blend_val = alpha * ridge_pred[val_idx] + (1 - alpha) * gnn_pred[val_idx]
+                r2_v = r2_score(blend_val, y_val_real)
+                if r2_v > best_alpha_r2:
+                    best_alpha_r2, best_alpha = r2_v, alpha
+            alpha_msg = f"inner-val tuned α*={best_alpha:.2f} (val R²={best_alpha_r2:+.3f})"
+        pred_originality = best_alpha * ridge_pred + (1 - best_alpha) * gnn_pred
+        print(f"B1: averaged {len(SEEDS_B1)} seeds | B2: Ridge L2 α={ridge.alpha_:g}, {alpha_msg}")
 
     # Per-repo predictions table (vs real, residuals)
     pred_df = pl.DataFrame({

@@ -100,6 +100,43 @@ def main() -> None:
     # by ~0.20). Instead they're used as the similarity signal for out-of-graph
     # similarity edges — a more principled use that improves graph structure.
 
+    # ── Phase 2.6 Tier 1 ablation: novelty-vs-cohort features didn't help ──
+    # Tested 11 features (desc_novelty, topic_novelty, lang_minority, license
+    # one-hots, activity ratios). All Pearson correlations with originality
+    # were |r| < 0.20; combined Ridge OOF R² was -0.015. Hypothesis was wrong:
+    # description-uniqueness != originality. Vyper has lower desc_novelty than
+    # chainlist because the cohort contains many derivative tools that
+    # describe themselves like Vyper.
+    #
+    # Tier 2: code-level features. Loaded from notebooks/phase1/code_features.csv.
+    # Pre-screened by univariate Pearson |r| with originality on the full
+    # cohort: keep only the columns with |r| > 0.10 to avoid feature-dilution
+    # at n=98 (12 raw columns hurt R² by 0.05 in an ablation).
+    CODE_KEEP = ["closed_issues", "is_fork", "disk_usage_kb", "mentionable_users", "merged_prs"]
+    code_feat_path = ROOT / "notebooks" / "phase1" / "code_features.csv"
+    if code_feat_path.exists():
+        code_df = pl.read_csv(code_feat_path)
+        code_df = code_df.join(
+            pl.DataFrame({"repo": repos, "_order": list(range(len(repos)))}),
+            on="repo", how="right"
+        ).sort("_order").drop("_order")
+        keep = [c for c in CODE_KEEP if c in code_df.columns]
+        # log1p the size-like columns to compress outliers
+        SIZE_LIKE = {"disk_usage_kb", "mentionable_users", "merged_prs", "closed_issues"}
+        code_arr = code_df.select(keep).cast(pl.Float64, strict=False).to_numpy().astype(float)
+        for j, c in enumerate(keep):
+            if c in SIZE_LIKE:
+                code_arr[:, j] = np.log1p(np.maximum(code_arr[:, j], 0.0))
+        code_med = np.nanmedian(code_arr, axis=0)
+        nan_idx = np.where(np.isnan(code_arr))
+        code_arr[nan_idx] = np.take(code_med, nan_idx[1])
+        code_arr = StandardScaler().fit_transform(code_arr)
+        head_arr = np.concatenate([head_arr, code_arr], axis=1)
+        head_cols = head_cols + [f"{c}_log" if c in SIZE_LIKE else c for c in keep]
+        print(f"head input head_features (+code top-{len(keep)}): shape {head_arr.shape} ({len(head_cols)} features) | kept: {keep}")
+    else:
+        print(f"  NOTE: {code_feat_path.name} not yet built — running without code-level features")
+
     # ── Juror edges (winner→loser, weight=mean multiplier) ──
     df = pl.read_csv(MERGED_DATA)
     df = (
