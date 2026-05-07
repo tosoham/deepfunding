@@ -113,6 +113,13 @@ def main() -> None:
     # cohort: keep only the columns with |r| > 0.10 to avoid feature-dilution
     # at n=98 (12 raw columns hurt R² by 0.05 in an ablation).
     CODE_KEEP = ["closed_issues", "is_fork", "disk_usage_kb", "mentionable_users", "merged_prs"]
+    # Clone-based features (Tier 2 escalation). Pre-screened via univariate
+    # Pearson |r| with originality on the full cohort. Strongest signals:
+    #   log1p(author_count) +0.136, author_top1_share -0.105,
+    #   author_entropy +0.099, log1p(readme_size_kb) +0.099.
+    # loc_total / lang_entropy / has_license_file all had |r| < 0.10 → dropped.
+    CLONE_KEEP = ["author_count", "author_top1_share", "author_entropy", "readme_size_kb"]
+    SIZE_LIKE_CLONE = {"loc_total", "loc_top_lang", "author_count", "commit_count", "readme_size_kb"}
     code_feat_path = ROOT / "notebooks" / "phase1" / "code_features.csv"
     if code_feat_path.exists():
         code_df = pl.read_csv(code_feat_path)
@@ -136,6 +143,29 @@ def main() -> None:
         print(f"head input head_features (+code top-{len(keep)}): shape {head_arr.shape} ({len(head_cols)} features) | kept: {keep}")
     else:
         print(f"  NOTE: {code_feat_path.name} not yet built — running without code-level features")
+
+    # Clone-based features (Tier 2 escalation)
+    clone_feat_path = ROOT / "notebooks" / "phase1" / "clone_features.csv"
+    if clone_feat_path.exists():
+        clone_df = pl.read_csv(clone_feat_path)
+        clone_df = clone_df.join(
+            pl.DataFrame({"repo": repos, "_order": list(range(len(repos)))}),
+            on="repo", how="right"
+        ).sort("_order").drop("_order")
+        keep = [c for c in CLONE_KEEP if c in clone_df.columns]
+        clone_arr = clone_df.select(keep).cast(pl.Float64, strict=False).to_numpy().astype(float)
+        for j, c in enumerate(keep):
+            if c in SIZE_LIKE_CLONE:
+                clone_arr[:, j] = np.log1p(np.maximum(clone_arr[:, j], 0.0))
+        clone_med = np.nanmedian(clone_arr, axis=0)
+        nan_idx = np.where(np.isnan(clone_arr))
+        clone_arr[nan_idx] = np.take(clone_med, nan_idx[1])
+        clone_arr = StandardScaler().fit_transform(clone_arr)
+        head_arr = np.concatenate([head_arr, clone_arr], axis=1)
+        head_cols = head_cols + [f"{c}_log" if c in SIZE_LIKE_CLONE else c for c in keep]
+        print(f"head input head_features (+clone): shape {head_arr.shape} ({len(head_cols)} features) | kept: {keep}")
+    else:
+        print(f"  NOTE: {clone_feat_path.name} not yet built — running without clone-based features")
 
     # ── Juror edges (winner→loser, weight=mean multiplier) ──
     df = pl.read_csv(MERGED_DATA)
