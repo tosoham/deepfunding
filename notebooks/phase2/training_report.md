@@ -1,39 +1,33 @@
-# Phase 2 Training Report — Originality head with stratified CV
+# Phase 2.6 Training Report — Ridge + LightGBM ensemble with stratified 5-fold CV
 
-Encoder: `encoder_base.pt` (frozen, 32-dim embeddings on the augmented 98-node graph).
-Loss: 0.20 · KL(softmax || y_norm) + 3.00 · MSE(raw, y_scaled). MSE-primary.
-Head: 1 hidden layer (16 units), dropout 0.3, weight_decay 0.001.
-Stratification: 5-fold by `in_graph` (41 True / 57 False).
+Final blend: **0.50 Ridge + 0.50 LightGBM** on 70-dim head features.
+Stratified 5-fold by `in_graph` (41 True / 57 False).
+RidgeCV alphas: [0.1, 1.0, 10.0, 100.0, 1000.0], LOO-tuned per fold.
+LGBM: depth=5, num_leaves=15, n_est=40, lr=0.05, min_child_samples=8.
 
 ## Per-fold results
 
-| Fold | n_train | n_test | n_in | n_out | R² all | R² in | R² out | pairwise | within±0.1 | tier | epochs |
-|------|---------|--------|------|-------|--------|-------|--------|----------|----------|------|--------|
-| 1 | 67 | 20 | 8 | 12 | +0.147 | +0.003 | +0.213 | 0.656 | 0.450 | 0.250 | 42 |
-| 2 | 67 | 20 | 8 | 12 | -0.143 | -0.328 | -0.099 | 0.468 | 0.200 | 0.100 | 34 |
-| 3 | 67 | 20 | 9 | 11 | +0.011 | -0.003 | -0.017 | 0.569 | 0.500 | 0.250 | 63 |
-| 4 | 68 | 19 | 8 | 11 | +0.056 | +0.046 | +0.042 | 0.615 | 0.474 | 0.263 | 40 |
-| 5 | 68 | 19 | 8 | 11 | +0.091 | +0.092 | +0.066 | 0.669 | 0.421 | 0.211 | 35 |
+| Fold | n_train | n_test | n_in | n_out | R² blend | R² in | R² out | Ridge-only | LGBM-only | pairwise | within±0.10 | tier |
+|------|---------|--------|------|-------|----------|-------|--------|------------|-----------|----------|-------------|------|
+| 1 | 78 | 20 | 8 | 12 | +0.082 | -0.028 | +0.123 | +0.058 | -0.076 | 0.603 | 0.500 | 0.200 |
+| 2 | 78 | 20 | 8 | 12 | -0.165 | -0.365 | -0.115 | -0.055 | -0.334 | 0.473 | 0.200 | 0.150 |
+| 3 | 78 | 20 | 9 | 11 | +0.082 | +0.055 | +0.068 | -0.006 | +0.117 | 0.601 | 0.400 | 0.150 |
+| 4 | 79 | 19 | 8 | 11 | +0.111 | +0.162 | +0.033 | +0.006 | +0.179 | 0.686 | 0.474 | 0.263 |
+| 5 | 79 | 19 | 8 | 11 | +0.092 | +0.036 | +0.113 | +0.005 | +0.137 | 0.663 | 0.474 | 0.211 |
 
 ## Aggregate (concatenated out-of-fold predictions)
 
-| Subset | n | R² | Pairwise acc | Within ±0.1 acc | 5-tier match |
+| Subset | n | R² | Pairwise acc | Within ±0.1 | 5-tier match |
 |--------|---|-----|--------------|----------------|--------------|
-| All | 98 | +0.023 | 0.550 | 0.408 | 0.214 |
-| In-graph (41) | 41 | -0.011 | 0.545 | 0.512 | 0.317 |
-| Out-of-graph (57) | 57 | +0.035 | 0.566 | 0.333 | 0.140 |
+| All | 98 | +0.035 | 0.575 | 0.408 | 0.194 |
+| In-graph (41) | 41 | +0.014 | 0.569 | 0.463 | 0.268 |
+| Out-of-graph (57) | 57 | +0.037 | 0.592 | 0.368 | 0.140 |
 
-Prediction spread: [0.423, 0.584] (width 0.161; real label spread = 0.580 across [0.22, 0.80])
-
-## Accuracy metric definitions
-
-- **Pairwise accuracy**: across all C(n,2) repo pairs in the test set, fraction where the predicted ordering matches the real ordering. Ties excluded. Random baseline = 0.50; perfect = 1.00.
-- **Within-tolerance accuracy**: fraction of repos with `|predicted − real| < 0.1`. Tightness check.
-- **5-tier match**: bin both predicted and real originality into 5 quintiles (using fixed breaks (0.3, 0.42, 0.55, 0.7)) and report exact-match rate. Random baseline = 0.20.
+Prediction spread: [0.415, 0.578] (width 0.163; real label spread = 0.580 across [0.22, 0.80])
 
 ## Generalisation gap diagnostic
 
-`r2_in − r2_out = -0.046`  →  **✅ encoder generalises (gap < 0.05)**
+`r²_in − r²_out = -0.022` → **✅ encoder generalises (gap < 0.05)**
 
 | |gap| | Verdict |
 |------|---------|

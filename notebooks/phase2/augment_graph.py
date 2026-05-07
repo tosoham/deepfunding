@@ -61,8 +61,9 @@ def main() -> None:
     print(f"feature frame: {feats.height} rows, {len(feats.columns)} cols")
     print(f"  in_graph: {int(in_graph_mask.sum())} / out_of_graph: {int((~in_graph_mask).sum())}")
 
-    # ── Encoder input: 8 base features from gnn_api.py:99-127 — must match the
-    #    encoder's training feature space (built by train_encoder.py on the 50-node graph).
+    # ── data.x: 8 base graph features (kept for backwards-compat with the
+    #    retired GNN encoder pipeline; no longer consumed by the production
+    #    Ridge+LGBM blend). Source: gnn_api.py:99-127.
     BASE_FEATURES = [
         "out_degree",
         "in_degree",
