@@ -1,125 +1,321 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ScatterChart, Scatter } from 'recharts';
-import { Download, Upload, Play, FileText, TrendingUp, GitBranch, Network, Cpu, Sparkles } from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, ScatterChart, Scatter, Cell
+} from 'recharts';
+import {
+  Download, Upload, Play, TrendingUp,
+  Network, Cpu, Zap, Activity, Award, Database,
+  Terminal, Layers, BarChart2
+} from 'lucide-react';
 import GNNRankingTab from './components/GNNRankingTab';
 import OriginalityTab from './components/OriginalityTab';
 
+// ── Google Fonts injection ───────────────────────────────────────────────────
+const fontLink = document.createElement('link');
+fontLink.href = 'https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap';
+fontLink.rel = 'stylesheet';
+document.head.appendChild(fontLink);
+
+// ── Seed repos ───────────────────────────────────────────────────────────────
 const SEED_REPOS = [
-  "a16z/helios", "alloy-rs/alloy", "apeworx/ape", "chainsafe/lodestar",
-  "consensys/teku", "erigontech/erigon", "eth-infinitism/account-abstraction",
-  "ethereum-lists/chains", "ethereum/consensus-specs", "ethereum/eips",
-  "ethereum/evmone", "ethereum/execution-apis", "argotorg/fe",
-  "ethereum/go-ethereum", "ethereum/py-evm", "ethereum/remix-project",
-  "argotorg/solidity", "argotorg/sourcify", "ethereum/web3.py",
-  "ethers-io/ethers.js", "foundry-rs/foundry", "grandinetech/grandine",
-  "hyperledger-web3j/web3j", "hyperledger/besu", "nethereum/nethereum",
-  "nethermindeth/nethermind", "nomicfoundation/hardhat",
-  "openzeppelin/openzeppelin-contracts", "paradigmxyz/reth",
-  "prysmaticlabs/prysm", "safe-global/safe-smart-account",
-  "scaffold-eth/scaffold-eth-2", "sigp/lighthouse", "status-im/nimbus-eth2",
-  "vyperlang/titanoboa", "vyperlang/vyper", "wevm/viem",
-  "argotorg/hevm", "ethdebug/format", "argotorg/act",
-  "ethpandaops/ethereum-package", "ethpandaops/ethereum-helm-charts",
-  "ethpandaops/checkpointz", "lambdaclass/lambda_ethereum_consensus",
+  "a16z/helios","alloy-rs/alloy","apeworx/ape","chainsafe/lodestar",
+  "consensys/teku","erigontech/erigon","eth-infinitism/account-abstraction",
+  "ethereum-lists/chains","ethereum/consensus-specs","ethereum/eips",
+  "ethereum/evmone","ethereum/execution-apis","argotorg/fe",
+  "ethereum/go-ethereum","ethereum/py-evm","ethereum/remix-project",
+  "argotorg/solidity","argotorg/sourcify","ethereum/web3.py",
+  "ethers-io/ethers.js","foundry-rs/foundry","grandinetech/grandine",
+  "hyperledger-web3j/web3j","hyperledger/besu","nethereum/nethereum",
+  "nethermindeth/nethermind","nomicfoundation/hardhat",
+  "openzeppelin/openzeppelin-contracts","paradigmxyz/reth",
+  "prysmaticlabs/prysm","safe-global/safe-smart-account",
+  "scaffold-eth/scaffold-eth-2","sigp/lighthouse","status-im/nimbus-eth2",
+  "vyperlang/titanoboa","vyperlang/vyper","wevm/viem",
+  "argotorg/hevm","ethdebug/format","argotorg/act",
+  "ethpandaops/ethereum-package","ethpandaops/ethereum-helm-charts",
+  "ethpandaops/checkpointz","lambdaclass/lambda_ethereum_consensus",
   "erigontech/silkworm"
 ];
 
+// ── Tier config ───────────────────────────────────────────────────────────────
+const TIER_CONFIG = {
+  Critical:   { color: '#ff3b3b', bg: 'rgba(255,59,59,0.12)',   glow: '#ff3b3b' },
+  Important:  { color: '#ff8c00', bg: 'rgba(255,140,0,0.12)',   glow: '#ff8c00' },
+  Moderate:   { color: '#ffd700', bg: 'rgba(255,215,0,0.10)',   glow: '#ffd700' },
+  Supporting: { color: '#00e5ff', bg: 'rgba(0,229,255,0.10)',   glow: '#00e5ff' },
+  Peripheral: { color: '#4a4a6a', bg: 'rgba(74,74,106,0.10)',   glow: '#4a4a6a' },
+};
+
+// ── CSS variables injected globally ──────────────────────────────────────────
+const styleTag = document.createElement('style');
+styleTag.textContent = `
+  :root {
+    --bg:      #060608;
+    --surface: #0c0c10;
+    --panel:   #111118;
+    --border:  #1e1e2e;
+    --border2: #2a2a3e;
+    --text:    #e8e8f0;
+    --muted:   #5a5a7a;
+    --accent:  #00e5ff;
+    --accent2: #7b2fff;
+    --green:   #00ff88;
+    --red:     #ff3b3b;
+    --amber:   #ffb800;
+    --mono:    'Space Mono', monospace;
+    --sans:    'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+  /* scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px
+    );
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* tab active glow */
+  .tab-active {
+    background: rgba(0,229,255,0.08) !important;
+    color: var(--accent) !important;
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 16px rgba(0,229,255,0.2), inset 0 0 8px rgba(0,229,255,0.05);
+  }
+
+  /* number ticker animation */
+  @keyframes tick { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .tick { animation: tick 0.3s ease; }
+
+  /* blink cursor */
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+  .cursor { display: inline-block; width: 8px; height: 14px; background: var(--accent); animation: blink 1s step-end infinite; vertical-align: middle; margin-left: 2px; }
+
+  /* glow text */
+  .glow-cyan  { text-shadow: 0 0 12px rgba(0,229,255,0.6); }
+  .glow-green { text-shadow: 0 0 12px rgba(0,255,136,0.6); }
+  .glow-red   { text-shadow: 0 0 12px rgba(255,59,59,0.6); }
+
+  /* table row hover */
+  .data-row:hover { background: rgba(0,229,255,0.04) !important; }
+
+  /* button hover */
+  .btn-primary { transition: all 0.15s; }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 0 20px rgba(0,229,255,0.3);
+    transform: translateY(-1px);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: rgba(255,255,255,0.08) !important;
+  }
+
+  /* chart tooltip */
+  .recharts-tooltip-wrapper .recharts-default-tooltip {
+    background: var(--panel) !important;
+    border: 1px solid var(--border2) !important;
+    border-radius: 4px !important;
+    font-family: var(--mono) !important;
+    font-size: 11px !important;
+  }
+
+  /* stat card pulse on update */
+  @keyframes statPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(0,229,255,0.4); }
+    70%  { box-shadow: 0 0 0 8px rgba(0,229,255,0); }
+    100% { box-shadow: 0 0 0 0 rgba(0,229,255,0); }
+  }
+  .stat-pulse { animation: statPulse 0.6s ease; }
+
+  /* panel fade-in */
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .panel-in { animation: fadeSlide 0.25s ease; }
+
+  input[type=number], input[type=file] {
+    background: var(--panel) !important;
+    border: 1px solid var(--border2) !important;
+    color: var(--text) !important;
+    font-family: var(--mono) !important;
+    font-size: 13px;
+    border-radius: 4px;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 2px rgba(0,229,255,0.1); }
+`;
+document.head.appendChild(styleTag);
+
+// ── Reusable sub-components ───────────────────────────────────────────────────
+
+const Panel = ({ children, className = '', style = {} }) => (
+  <div className={`panel-in ${className}`} style={{
+    background: 'var(--panel)', border: '1px solid var(--border)',
+    borderRadius: 6, padding: 24, ...style
+  }}>
+    {children}
+  </div>
+);
+
+const SectionTitle = ({ icon: Icon, label, sub }) => (
+  <div style={{ marginBottom: 20, display: 'flex', alignItems: 'baseline', gap: 12 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {Icon && <Icon size={16} style={{ color: 'var(--accent)' }} />}
+      <span style={{
+        fontFamily: 'var(--mono)', fontSize: 13, fontWeight: 700,
+        color: 'var(--accent)', letterSpacing: 2, textTransform: 'uppercase'
+      }}>{label}</span>
+    </div>
+    {sub && <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--muted)' }}>{sub}</span>}
+  </div>
+);
+
+const StatCard = ({ label, value, unit = '', accent = 'var(--accent)', icon: Icon }) => {
+  const [animate, setAnimate] = useState(false);
+  useEffect(() => { setAnimate(true); const t = setTimeout(() => setAnimate(false), 700); return () => clearTimeout(t); }, [value]);
+  return (
+    <div className={animate ? 'stat-pulse' : ''} style={{
+      background: 'var(--surface)', border: '1px solid var(--border)',
+      borderRadius: 4, padding: '16px 20px', position: 'relative', overflow: 'hidden'
+    }}>
+      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(135deg, ${accent}06, transparent)` }} />
+      <div style={{ fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--muted)', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>
+        {Icon && <Icon size={10} style={{ display: 'inline', marginRight: 4, color: accent }} />}
+        {label}
+      </div>
+      <div className="tick" style={{ fontFamily: 'var(--mono)', fontSize: 26, fontWeight: 700, color: accent, lineHeight: 1 }}>
+        {value}<span style={{ fontSize: 13, color: 'var(--muted)', marginLeft: 4 }}>{unit}</span>
+      </div>
+    </div>
+  );
+};
+
+const TierBadge = ({ tier }) => {
+  const cfg = TIER_CONFIG[tier] || TIER_CONFIG.Peripheral;
+  return (
+    <span style={{
+      fontFamily: 'var(--mono)', fontSize: 10, fontWeight: 700, letterSpacing: 1,
+      padding: '2px 8px', borderRadius: 2,
+      background: cfg.bg, color: cfg.color,
+      border: `1px solid ${cfg.color}33`,
+      textTransform: 'uppercase'
+    }}>{tier}</span>
+  );
+};
+
+const Btn = ({ onClick, disabled, children, variant = 'primary', style = {} }) => (
+  <button
+    onClick={onClick}
+    disabled={disabled}
+    className={variant === 'primary' ? 'btn-primary' : 'btn-secondary'}
+    style={{
+      display: 'inline-flex', alignItems: 'center', gap: 8,
+      padding: '10px 20px',
+      background: variant === 'primary'
+        ? 'linear-gradient(135deg, rgba(0,229,255,0.15), rgba(123,47,255,0.15))'
+        : 'transparent',
+      border: `1px solid ${variant === 'primary' ? 'var(--accent)' : 'var(--border2)'}`,
+      borderRadius: 4,
+      color: variant === 'primary' ? 'var(--accent)' : 'var(--muted)',
+      fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 700,
+      letterSpacing: 1, cursor: disabled ? 'not-allowed' : 'pointer',
+      opacity: disabled ? 0.4 : 1,
+      ...style
+    }}
+  >{children}</button>
+);
+
+// Tooltip style for Recharts
+const ChartTooltipStyle = {
+  contentStyle: { background: '#111118', border: '1px solid #2a2a3e', borderRadius: 4, fontFamily: "'Space Mono',monospace", fontSize: 11 },
+  labelStyle: { color: '#e8e8f0' }, itemStyle: { color: '#00e5ff' }
+};
+
+// ── MAIN COMPONENT ─────────────────────────────────────────────────────────────
 const DeepFundingAnalyzer = () => {
-  const [trainingData, setTrainingData] = useState([]);
+  const [trainingData,      setTrainingData]      = useState([]);
   const [criticalityScores, setCriticalityScores] = useState([]);
   const [fundingPriorities, setFundingPriorities] = useState([]);
-  const [activeTab, setActiveTab] = useState('generate');
-  const [numComparisons, setNumComparisons] = useState(100);
-  const [generating, setGenerating] = useState(false);
-  const [dataMode, setDataMode] = useState('generate');
-  const [graphData, setGraphData] = useState({ nodes: [], edges: [] });
-  const [minEdgeCount, setMinEdgeCount] = useState(1);
-  const canvasRef = useRef(null);
-  const draggedNodeRef = useRef(null);
-  const hoveredNodeRef = useRef(null);
-  const animationFrameRef = useRef(null);
-  const nodesRef = useRef([]);
+  const [activeTab,         setActiveTab]         = useState('generate');
+  const [numComparisons,    setNumComparisons]     = useState(100);
+  const [generating,        setGenerating]         = useState(false);
+  const [dataMode,          setDataMode]           = useState('generate');
+  const [graphData,         setGraphData]          = useState({ nodes: [], edges: [] });
+  const [minEdgeCount,      setMinEdgeCount]       = useState(2);
+  const canvasRef           = useRef(null);
+  const animationFrameRef   = useRef(null);
+  const nodesRef            = useRef([]);
+  const [clock,             setClock]              = useState('');
 
-  // -------------------- Upload Handler --------------------
+  // Live clock
+  useEffect(() => {
+    const t = setInterval(() => {
+      const d = new Date();
+      setClock(`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')} UTC`);
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ── File upload ──────────────────────────────────────────────────────────────
   const handleFileUpload = (event) => {
     const file = event.target.files[0];
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = (e) => {
       const text = e.target.result;
-      const rows = text.trim().split('\n').filter(row => row.trim().length > 0);
-      
+      const rows = text.trim().split('\n').filter(r => r.trim().length > 0);
       const parseCSVRow = (row) => {
-        const result = [];
-        let current = '';
-        let inQuotes = false;
-        
+        const result = []; let current = ''; let inQuotes = false;
         for (let i = 0; i < row.length; i++) {
           const char = row[i];
-          if (char === '"') {
-            inQuotes = !inQuotes;
-          } else if (char === ',' && !inQuotes) {
-            result.push(current.trim());
-            current = '';
-          } else {
-            current += char;
-          }
+          if (char === '"') { inQuotes = !inQuotes; }
+          else if (char === ',' && !inQuotes) { result.push(current.trim()); current = ''; }
+          else { current += char; }
         }
         result.push(current.trim());
         return result;
       };
-
       const headers = parseCSVRow(rows[0]);
       const data = [];
-      
       for (let i = 1; i < rows.length; i++) {
         const values = parseCSVRow(rows[i]);
-        
-        // Skip rows that don't have enough columns or are empty
-        if (values.length < headers.length || values.every(v => !v)) {
-          continue;
-        }
-        
+        if (values.length < headers.length || values.every(v => !v)) continue;
         const obj = { id: data.length + 1 };
-        
         headers.forEach((h, idx) => {
           let value = values[idx] || '';
-          
-          // Extract repo name from URL if it's a GitHub URL
           if ((h === 'repo_a' || h === 'repo_b') && value.includes('github.com/')) {
             const match = value.match(/github\.com\/([^/]+\/[^/\s"?#]+)/);
             obj[h] = match ? match[1].trim() : value;
           } else {
-            // Clean up the value - remove extra quotes and whitespace
-            value = value.replace(/^["']|["']$/g, '').trim();
-            obj[h] = value;
+            obj[h] = value.replace(/^["']|["']$/g, '').trim();
           }
         });
-        
-        // Only add if we have the required fields
-        if (obj.repo_a && obj.repo_b && obj.choice && obj.multiplier) {
-          data.push(obj);
-        }
+        if (obj.repo_a && obj.repo_b && obj.choice && obj.multiplier) data.push(obj);
       }
-      
-      console.log('Parsed data:', data.slice(0, 5)); // Debug
       setTrainingData(data);
     };
     reader.readAsText(file);
   };
 
-  // -------------------- Generate Data --------------------
+  // ── Generate data ────────────────────────────────────────────────────────────
   const generateTrainingData = () => {
     setGenerating(true);
     const data = [];
     const usedPairs = new Set();
-    
-    const jurors = ['L1Juror1', 'L1Juror10', 'L1Juror11', 'L1Juror13', 'L1Juror14', 'L1Juror15'];
-    
+    const jurors = ['L1Juror1','L1Juror10','L1Juror11','L1Juror13','L1Juror14','L1Juror15'];
     for (let i = 0; i < numComparisons; i++) {
-      let repoA, repoB, parent;
-      let pairKey;
+      let repoA, repoB, parent, pairKey;
       do {
         repoA = SEED_REPOS[Math.floor(Math.random() * SEED_REPOS.length)];
         repoB = SEED_REPOS[Math.floor(Math.random() * SEED_REPOS.length)];
@@ -127,12 +323,9 @@ const DeepFundingAnalyzer = () => {
         pairKey = `${repoA}-${repoB}-${parent}`;
       } while (repoA === repoB || usedPairs.has(pairKey));
       usedPairs.add(pairKey);
-      
       const choice = Math.random() > 0.5 ? 1 : 2;
       const multiplier = parseFloat((Math.random() * 49 + 1).toFixed(2));
       const juror = jurors[Math.floor(Math.random() * jurors.length)];
-      
-      const shouldHaveReasoning = Math.random() > 0.2;
       const winner = choice === 1 ? repoA : repoB;
       const reasoningTemplates = [
         `${winner} provides critical infrastructure dependencies to ${parent}`,
@@ -140,92 +333,39 @@ const DeepFundingAnalyzer = () => {
         `${winner} serves as a foundational library heavily used by ${parent}`,
         `Development patterns show ${winner} influences ${parent}'s architecture more significantly`,
         `${winner} has stronger coupling with ${parent} based on dependency analysis`,
-        `${winner} is essential for ${parent}'s execution layer`,
-        `${winner} has significant market share affecting ${parent}`,
-        `${winner} contributes to ${parent}'s infrastructure scalability`,
-        `${winner} is a core component of ${parent}'s consensus mechanism`,
-        `${winner} directly enables ${parent}'s functionality`
       ];
-      const reasoning = shouldHaveReasoning
-        ? reasoningTemplates[Math.floor(Math.random() * reasoningTemplates.length)]
-        : '';
-      
-      const date = new Date(2025, 0, Math.floor(Math.random() * 31) + 1, 
-                           Math.floor(Math.random() * 24), 
-                           Math.floor(Math.random() * 60),
-                           Math.floor(Math.random() * 60));
-      const timestamp = date.toISOString().replace('T', ' ').split('.')[0] + 'Z';
-      
-      data.push({
-        id: i + 1,
-        timestamp: timestamp,
-        juror: juror,
-        repo_a: repoA,
-        repo_b: repoB,
-        parent: parent,
-        choice: choice,
-        multiplier: multiplier,
-        reasoning: reasoning
-      });
+      const reasoning = Math.random() > 0.2 ? reasoningTemplates[Math.floor(Math.random() * reasoningTemplates.length)] : '';
+      const date = new Date(2025, 0, Math.floor(Math.random()*31)+1, Math.floor(Math.random()*24), Math.floor(Math.random()*60), Math.floor(Math.random()*60));
+      data.push({ id: i+1, timestamp: date.toISOString().replace('T',' ').split('.')[0]+'Z', juror, repo_a: repoA, repo_b: repoB, parent, choice, multiplier, reasoning });
     }
     setTrainingData(data);
     setGenerating(false);
   };
 
-  // -------------------- Calculate Scores --------------------
+  // ── Score calculation ────────────────────────────────────────────────────────
   const calculateCriticalityScores = () => {
-    if (trainingData.length === 0) {
-      alert('Please upload or generate training data first');
-      return;
-    }
-    const scores = {};
-    const contributions = {};
-    SEED_REPOS.forEach(repo => {
-      scores[repo] = 0;
-      contributions[repo] = { wins: 0, total: 0, totalMultiplier: 0 };
-    });
-
+    if (trainingData.length === 0) { alert('Load data first'); return; }
+    const scores = {}; const contributions = {};
+    SEED_REPOS.forEach(r => { scores[r] = 0; contributions[r] = { wins: 0, total: 0, totalMultiplier: 0 }; });
     trainingData.forEach(row => {
-      const winner = row.choice === 1 || row.choice === "1" ? row.repo_a : row.repo_b;
-      const loser = row.choice === 1 || row.choice === "1" ? row.repo_b : row.repo_a;
-
+      const winner = (row.choice === 1 || row.choice === '1') ? row.repo_a : row.repo_b;
+      const loser  = (row.choice === 1 || row.choice === '1') ? row.repo_b : row.repo_a;
       if (!winner || !loser) return;
-
-      if (!(winner in scores)) {
-        scores[winner] = 0;
-        contributions[winner] = { wins: 0, total: 0, totalMultiplier: 0 };
-      }
-      if (!(loser in scores)) {
-        scores[loser] = 0;
-        contributions[loser] = { wins: 0, total: 0, totalMultiplier: 0 };
-      }
-
-      const mult = parseFloat(row.multiplier);
-      const multiplier = Number.isFinite(mult) ? mult : 1;
-
-      contributions[winner].wins += 1;
-      contributions[winner].total += 1;
-      contributions[winner].totalMultiplier += multiplier;
+      [winner, loser].forEach(r => { if (!(r in scores)) { scores[r] = 0; contributions[r] = { wins: 0, total: 0, totalMultiplier: 0 }; } });
+      const mult = Number.isFinite(parseFloat(row.multiplier)) ? parseFloat(row.multiplier) : 1;
+      contributions[winner].wins += 1; contributions[winner].total += 1; contributions[winner].totalMultiplier += mult;
       contributions[loser].total += 1;
-
-      scores[winner] += multiplier * 10;
-      scores[loser] += 2;
+      scores[winner] += mult * 10; scores[loser] += 2;
     });
-
-    const scoreValues = Object.values(scores);
-    const maxScore = scoreValues.length > 0 ? Math.max(...scoreValues) : 1;
+    const maxScore = Math.max(...Object.values(scores), 1);
     const scoredRepos = Object.entries(scores).map(([repo, score]) => {
-      const contrib = contributions[repo];
-      const winRate = contrib.total > 0 ? contrib.wins / contrib.total : 0;
-      const avgMultiplier = contrib.wins > 0 ? contrib.totalMultiplier / contrib.wins : 0;
+      const c = contributions[repo];
       return {
-        repo: repo,
-        rawScore: score,
+        repo, rawScore: score,
         normalizedScore: (score / maxScore * 100).toFixed(2),
-        winRate: (winRate * 100).toFixed(1),
-        avgMultiplier: avgMultiplier.toFixed(2),
-        totalComparisons: contrib.total,
-        wins: contrib.wins
+        winRate: (c.total > 0 ? (c.wins / c.total) * 100 : 0).toFixed(1),
+        avgMultiplier: (c.wins > 0 ? c.totalMultiplier / c.wins : 0).toFixed(2),
+        totalComparisons: c.total, wins: c.wins
       };
     }).sort((a, b) => b.rawScore - a.rawScore);
     setCriticalityScores(scoredRepos);
@@ -233,869 +373,846 @@ const DeepFundingAnalyzer = () => {
   };
 
   const calculateFundingPriorities = (scores) => {
-    const priorities = scores.map((item, index) => {
-      let tier, fundingLevel;
-      const normalized = parseFloat(item.normalizedScore);
-      if (normalized >= 80) {
-        tier = 'Critical'; fundingLevel = 'High Priority';
-      } else if (normalized >= 60) {
-        tier = 'Important'; fundingLevel = 'Medium-High Priority';
-      } else if (normalized >= 40) {
-        tier = 'Moderate'; fundingLevel = 'Medium Priority';
-      } else if (normalized >= 20) {
-        tier = 'Supporting'; fundingLevel = 'Low-Medium Priority';
-      } else {
-        tier = 'Peripheral'; fundingLevel = 'Low Priority';
-      }
-      return {
-        rank: index + 1,
-        repo: item.repo,
-        criticalityScore: normalized,
-        tier: tier,
-        fundingLevel: fundingLevel,
-        winRate: item.winRate,
-        avgMultiplier: item.avgMultiplier,
-        recommendedFunding: calculateFundingAmount(normalized)
-      };
-    });
-    setFundingPriorities(priorities);
+    setFundingPriorities(scores.map((item, index) => {
+      const n = parseFloat(item.normalizedScore);
+      const tier = n >= 80 ? 'Critical' : n >= 60 ? 'Important' : n >= 40 ? 'Moderate' : n >= 20 ? 'Supporting' : 'Peripheral';
+      const fundingLevel = n >= 80 ? 'High Priority' : n >= 60 ? 'Medium-High Priority' : n >= 40 ? 'Medium Priority' : n >= 20 ? 'Low-Medium Priority' : 'Low Priority';
+      return { rank: index+1, repo: item.repo, criticalityScore: n, tier, fundingLevel, winRate: item.winRate, avgMultiplier: item.avgMultiplier, recommendedFunding: Math.round((n/100)*(100000-5000)+5000) };
+    }));
   };
 
-  const calculateFundingAmount = (score) => {
-    const maxFunding = 100000;
-    const minFunding = 5000;
-    return Math.round((score / 100) * (maxFunding - minFunding) + minFunding);
-  };
-
-  // -------------------- Build Graph --------------------
+  // ── Graph ────────────────────────────────────────────────────────────────────
   const buildDependencyGraph = () => {
-    if (trainingData.length === 0) {
-      alert('Please upload or generate training data first');
-      return;
-    }
-
-    const parentCount = new Map();
-    trainingData.forEach(row => {
-      if (row.parent) parentCount.set(row.parent, (parentCount.get(row.parent) || 0) + 1);
-    });
-
-    // Top 15 repos by parent appearances = seeds (pink); rest = deps (blue)
-    const topSeeds = new Set(
-      Array.from(parentCount.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 15)
-        .map(([id]) => id)
-    );
-
-    const nodeMap = new Map();
-    const addNode = (id) => {
-      if (!nodeMap.has(id)) {
-        nodeMap.set(id, {
-          id,
-          label: id.split('/')[1] || id,
-          isSeed: topSeeds.has(id),
-          parentCount: parentCount.get(id) || 0
-        });
-      }
-    };
-
+    if (trainingData.length === 0) { alert('Load data first'); return; }
     const edgeMap = new Map();
     trainingData.forEach(row => {
-      const { parent, repo_a, repo_b } = row;
-      if (!parent || !repo_a || !repo_b) return;
-      addNode(parent); addNode(repo_a); addNode(repo_b);
-      [repo_a, repo_b].forEach(dep => {
-        if (dep !== parent) {
-          const key = `${parent}|${dep}`;
-          edgeMap.set(key, { source: parent, target: dep, count: (edgeMap.get(key)?.count || 0) + 1 });
-        }
-      });
+      const key = `${row.repo_a}->${row.repo_b}`;
+      if (!row.repo_a || !row.repo_b) return;
+      if (edgeMap.has(key)) { const e = edgeMap.get(key); e.count++; e.totalMultiplier += parseFloat(row.multiplier)||1; }
+      else edgeMap.set(key, { source: row.repo_a, target: row.repo_b, count: 1, totalMultiplier: parseFloat(row.multiplier)||1 });
     });
-
-    // Show all edges (minEdgeCount filters display, not data)
-    setGraphData({
-      nodes: Array.from(nodeMap.values()),
-      edges: Array.from(edgeMap.values())
-    });
+    const edges = Array.from(edgeMap.values()).filter(e => e.count >= minEdgeCount).map(e => ({ ...e, avgMultiplier: e.totalMultiplier/e.count }));
+    const nodeSet = new Set(); edges.forEach(e => { nodeSet.add(e.source); nodeSet.add(e.target); });
+    const nodeImportance = {}; nodeSet.forEach(n => nodeImportance[n] = 0);
+    edges.forEach(e => { nodeImportance[e.target] = (nodeImportance[e.target]||0) + e.count; });
+    const maxImp = Math.max(...Object.values(nodeImportance), 1);
+    const nodes = Array.from(nodeSet).map(n => ({ id: n, label: n.split('/')[1]||n, importance: nodeImportance[n]/maxImp, size: 8+(nodeImportance[n]/maxImp)*28 }));
+    setGraphData({ nodes, edges });
   };
 
-  // -------------------- Render Graph (force-directed cluster) --------------------
-  const renderGraph = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !graphData.nodes?.length) return () => {};
+  
+const renderGraph = useCallback(() => {
+  const canvas = canvasRef.current;
+  if (!canvas) return () => {};
 
-    const ctx = canvas.getContext('2d');
-    const width = canvas.width = canvas.offsetWidth;
-    const height = canvas.height = canvas.offsetHeight;
+  const ctx = canvas.getContext('2d');
+  const width = canvas.width = canvas.offsetWidth;
+  const height = canvas.height = canvas.offsetHeight;
 
-    // ---- Build positioned nodes ----
-    const seeds = graphData.nodes.filter(n => n.isSeed);
-    const deps  = graphData.nodes.filter(n => !n.isSeed);
+  const cx = width / 2;
+  const cy = height / 2;
 
-    // Map dep -> list of connected seed ids
-    const depToSeeds = new Map();
-    graphData.edges.forEach(e => {
-      const srcSeed = seeds.find(s => s.id === e.source);
-      const tgtSeed = seeds.find(s => s.id === e.target);
-      if (srcSeed) {
-        if (!depToSeeds.has(e.target)) depToSeeds.set(e.target, []);
-        depToSeeds.get(e.target).push(e.source);
-      }
-      if (tgtSeed) {
-        if (!depToSeeds.has(e.source)) depToSeeds.set(e.source, []);
-        depToSeeds.get(e.source).push(e.target);
-      }
-    });
+  // ─────────────────────────────────────────────
+  // INITIALIZE NODES
+  // ─────────────────────────────────────────────
+  const nodes = graphData.nodes.map((n) => ({
+    ...n,
+    x: (Math.random() - 0.5) * 800,
+    y: (Math.random() - 0.5) * 600,
+    z: (Math.random() - 0.5) * 300,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    pulse: Math.random() * Math.PI * 2,
+    fixed: false,
+  }));
 
-    const nodeById = new Map();
+  nodesRef.current = nodes;
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
-    // Place seeds evenly in a circle
-    const seedRadius = Math.min(width, height) * 0.42;
-    seeds.forEach((n, i) => {
-      const angle = (i / seeds.length) * Math.PI * 2;
-      const pos = {
-        ...n, vx: 0, vy: 0, fixed: false,
-        x: Math.cos(angle) * seedRadius + (Math.random() - 0.5) * 20,
-        y: Math.sin(angle) * seedRadius + (Math.random() - 0.5) * 20,
-        r: 14 + Math.min(n.parentCount, 10) * 1.2
-      };
-      nodeById.set(n.id, pos);
-    });
+  // ─────────────────────────────────────────────
+  // INTERACTION
+  // ─────────────────────────────────────────────
+  let rotation = { x: 0.15, y: 0.15 };
+  let isDraggingScene = false;
+  let lastMouse = { x: 0, y: 0 };
 
-    // Place deps near their primary seed
-    deps.forEach(n => {
-      const connectedSeeds = depToSeeds.get(n.id) || [];
-      let sx = 0, sy = 0;
-      connectedSeeds.forEach(sid => { const s = nodeById.get(sid); if (s) { sx += s.x; sy += s.y; } });
-      if (connectedSeeds.length) { sx /= connectedSeeds.length; sy /= connectedSeeds.length; }
-      nodeById.set(n.id, {
-        ...n, vx: 0, vy: 0, fixed: false,
-        x: sx + (Math.random() - 0.5) * 100,
-        y: sy + (Math.random() - 0.5) * 100,
-        r: 4.5
-      });
-    });
-
-    const allNodes = Array.from(nodeById.values());
-    const edgeObjects = graphData.edges
-      .filter(e => e.count >= minEdgeCount)
-      .map(e => ({ src: nodeById.get(e.source), tgt: nodeById.get(e.target), count: e.count }))
-      .filter(e => e.src && e.tgt);
-
-    nodesRef.current = allNodes;
-
-    // ---- Pan / zoom ----
-    let zoom = 0.85, panX = width / 2, panY = height / 2;
-    let isPanning = false, lastMouse = { x: 0, y: 0 };
-    let frame = 0;
-
-    const toScreen = (wx, wy) => ({ x: wx * zoom + panX, y: wy * zoom + panY });
-    const getMousePos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-
-    const findNodeAt = (mx, my) => {
-      for (let i = allNodes.length - 1; i >= 0; i--) {
-        const n = allNodes[i];
-        const s = toScreen(n.x, n.y);
-        const hit = (n.r + 4) * zoom;
-        if ((s.x-mx)**2 + (s.y-my)**2 < hit*hit) return n;
-      }
-      return null;
+  const project = (x, y, z) => {
+    const scale = 900 / (900 + z);
+    return {
+      x: cx + x * scale,
+      y: cy + y * scale,
+      scale,
     };
+  };
 
-    const handleMouseDown = e => {
-      const pos = getMousePos(e);
-      const node = findNodeAt(pos.x, pos.y);
-      if (node) { node.fixed = true; draggedNodeRef.current = node; }
-      else { isPanning = true; lastMouse = pos; }
+  const rotate3D = (x, y, z, rx, ry) => {
+    const cosY = Math.cos(ry);
+    const sinY = Math.sin(ry);
+
+    let x1 = x * cosY - z * sinY;
+    let z1 = x * sinY + z * cosY;
+
+    const cosX = Math.cos(rx);
+    const sinX = Math.sin(rx);
+
+    let y1 = y * cosX - z1 * sinX;
+    let z2 = y * sinX + z1 * cosX;
+
+    return { x: x1, y: y1, z: z2 };
+  };
+
+  const getMousePos = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
     };
-    const handleMouseMove = e => {
-      const pos = getMousePos(e);
-      const dragged = draggedNodeRef.current;
-      if (dragged) { dragged.x = (pos.x - panX) / zoom; dragged.y = (pos.y - panY) / zoom; dragged.vx = dragged.vy = 0; }
-      else if (isPanning) { panX += pos.x - lastMouse.x; panY += pos.y - lastMouse.y; lastMouse = pos; }
-      else { hoveredNodeRef.current = findNodeAt(pos.x, pos.y); canvas.style.cursor = hoveredNodeRef.current ? 'pointer' : 'grab'; }
-    };
-    const handleMouseUp = () => { if (draggedNodeRef.current) { draggedNodeRef.current.fixed = false; draggedNodeRef.current = null; } isPanning = false; };
-    const handleWheel = e => {
-      e.preventDefault();
-      const f = e.deltaY < 0 ? 1.1 : 0.9;
-      const pos = getMousePos(e);
-      panX = pos.x - (pos.x - panX) * f;
-      panY = pos.y - (pos.y - panY) * f;
-      zoom = Math.max(0.15, Math.min(zoom * f, 8));
-    };
+  };
 
-    canvas.addEventListener('mousedown', handleMouseDown);
-    canvas.addEventListener('mousemove', handleMouseMove);
-    canvas.addEventListener('mouseup', handleMouseUp);
-    canvas.addEventListener('mouseleave', handleMouseUp);
-    canvas.addEventListener('wheel', handleWheel, { passive: false });
+  const onMouseDown = (e) => {
+    isDraggingScene = true;
+    lastMouse = getMousePos(e);
+  };
 
-    // ---- Physics ----
-    const runPhysics = () => {
-      const damping = frame < 80 ? 0.55 : frame < 200 ? 0.68 : 0.78;
-      const MAX_V = 8;
+  const onMouseMove = (e) => {
+    const pos = getMousePos(e);
 
-      allNodes.forEach(n => {
+    if (isDraggingScene) {
+      rotation.y += (pos.x - lastMouse.x) * 0.004;
+      rotation.x += (pos.y - lastMouse.y) * 0.004;
+      lastMouse = pos;
+    }
+  };
+
+  const onMouseUp = () => {
+    isDraggingScene = false;
+  };
+
+  canvas.addEventListener('mousedown', onMouseDown);
+  canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('mouseup', onMouseUp);
+  canvas.addEventListener('mouseleave', onMouseUp);
+
+  // ─────────────────────────────────────────────
+  // ANIMATION LOOP
+  // ─────────────────────────────────────────────
+  let frame = 0;
+
+  const animate = () => {
+    // BACKGROUND
+    const bg = ctx.createLinearGradient(0, 0, width, height);
+    bg.addColorStop(0, '#05060a');
+    bg.addColorStop(1, '#0b0d14');
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // atmospheric glow
+    const fog = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.4,
+      50,
+      width * 0.5,
+      height * 0.4,
+      width
+    );
+
+    fog.addColorStop(0, 'rgba(123,47,255,0.08)');
+    fog.addColorStop(1, 'rgba(0,0,0,0)');
+
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, 0, width, height);
+
+    // ─────────────────────────────────────────────
+    // FORCE LAYOUT
+    // ─────────────────────────────────────────────
+    if (frame < 500) {
+      nodes.forEach((n) => {
         if (n.fixed) return;
 
-        // Repulsion
-        allNodes.forEach(m => {
+        nodes.forEach((m) => {
           if (n === m) return;
-          const dx = n.x - m.x, dy = n.y - m.y;
-          const dist2 = dx*dx + dy*dy + 1;
-          const dist = Math.sqrt(dist2);
-          // Stronger repulsion between seeds
-          const strength = (n.isSeed && m.isSeed) ? 55000 : n.isSeed || m.isSeed ? 6000 : 1200;
-          const f = strength / dist2;
-          n.vx += (dx/dist) * f;
-          n.vy += (dy/dist) * f;
+
+          const dx = n.x - m.x;
+          const dy = n.y - m.y;
+          const dz = n.z - m.z;
+
+          const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1;
+
+          const repel = 1800 / (dist * dist);
+
+          n.vx += (dx / dist) * repel;
+          n.vy += (dy / dist) * repel;
+          n.vz += (dz / dist) * repel;
         });
 
-        // Gentle center gravity
-        n.vx -= n.x * 0.001;
-        n.vy -= n.y * 0.001;
+        // center gravity
+        n.vx += -n.x * 0.002;
+        n.vy += -n.y * 0.002;
+        n.vz += -n.z * 0.002;
 
-        n.vx *= damping; n.vy *= damping;
-        // Gentle continuous drift so nodes never fully freeze
-        const jitter = n.isSeed ? 0.08 : 0.2;
-        n.vx += (Math.random() - 0.5) * jitter;
-        n.vy += (Math.random() - 0.5) * jitter;
-        n.vx = Math.max(-MAX_V, Math.min(MAX_V, n.vx));
-        n.vy = Math.max(-MAX_V, Math.min(MAX_V, n.vy));
-        n.x += n.vx; n.y += n.vy;
+        // floating motion
+        n.vy += Math.sin(frame * 0.01 + n.pulse) * 0.02;
+
+        n.vx *= 0.92;
+        n.vy *= 0.92;
+        n.vz *= 0.92;
+
+        n.x += n.vx;
+        n.y += n.vy;
+        n.z += n.vz;
       });
 
-      // Edge attraction
-      edgeObjects.forEach(({ src, tgt, count }) => {
-        const dx = tgt.x - src.x, dy = tgt.y - src.y;
-        const dist = Math.sqrt(dx*dx + dy*dy) + 1;
-        const restLen = (src.isSeed && tgt.isSeed) ? 260 : src.isSeed || tgt.isSeed ? 160 : 50;
-        const f = (dist - restLen) * 0.015;
-        if (!src.fixed) { src.vx += (dx/dist)*f; src.vy += (dy/dist)*f; }
-        if (!tgt.fixed) { tgt.vx -= (dx/dist)*f; tgt.vy -= (dy/dist)*f; }
-      });
-    };
+      graphData.edges.forEach((e) => {
+        const s = nodeMap.get(e.source);
+        const t = nodeMap.get(e.target);
 
-    // ---- Draw ----
-    const drawEdge = (src, tgt) => {
-      const fs = toScreen(src.x, src.y), ts = toScreen(tgt.x, tgt.y);
-      const mx = (fs.x+ts.x)/2, my = (fs.y+ts.y)/2;
-      const dx = ts.x-fs.x, dy = ts.y-fs.y;
-      const cx = mx - dy*0.18, cy = my + dx*0.18;
-      ctx.beginPath();
-      ctx.moveTo(fs.x, fs.y);
-      ctx.quadraticCurveTo(cx, cy, ts.x, ts.y);
-      const bothSeeds = src.isSeed && tgt.isSeed;
-      const oneSeed = src.isSeed || tgt.isSeed;
-      ctx.strokeStyle = bothSeeds
-        ? 'rgba(244,114,182,0.22)'
-        : oneSeed
-          ? 'rgba(129,140,248,0.28)'
-          : 'rgba(99,102,241,0.14)';
-      ctx.lineWidth = bothSeeds ? 1.2 : oneSeed ? 0.9 : 0.5;
-      ctx.stroke();
-    };
+        if (!s || !t) return;
 
-    const drawNode = n => {
-      const s = toScreen(n.x, n.y);
-      const r = n.r * zoom;
-      const isHov = hoveredNodeRef.current === n;
+        const dx = t.x - s.x;
+        const dy = t.y - s.y;
+        const dz = t.z - s.z;
 
-      if (n.isSeed) {
-        // Pink glow for seeds
-        ctx.shadowBlur = isHov ? 30 : 18;
-        ctx.shadowColor = '#f472b6';
-        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI*2);
-        ctx.fillStyle = isHov ? '#fb7bb8' : '#ec4899';
-        ctx.fill();
-        ctx.strokeStyle = '#fda4cf'; ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.shadowBlur = 0;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1;
 
-        const fs = Math.max(9, Math.min(11, 10 * zoom));
-        ctx.font = `bold ${fs}px Arial`;
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.textAlign = 'center';
-        ctx.fillText(n.label, s.x, s.y - r - 5);
-      } else {
-        // Blue-purple small deps
-        ctx.shadowBlur = isHov ? 12 : 4;
-        ctx.shadowColor = '#818cf8';
-        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI*2);
-        ctx.fillStyle = isHov ? '#c7d2fe' : '#818cf8';
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        const spring = (dist - 160) * 0.012;
 
-        if (isHov || zoom > 1.2) {
-          const fs = Math.max(8, 9 * zoom);
-          ctx.font = `${fs}px Arial`;
-          ctx.fillStyle = 'rgba(226,232,240,0.85)';
-          ctx.textAlign = 'center';
-          ctx.fillText(n.label, s.x, s.y - r - 4);
+        if (!s.fixed) {
+          s.vx += (dx / dist) * spring;
+          s.vy += (dy / dist) * spring;
+          s.vz += (dz / dist) * spring;
         }
-      }
-    };
 
-    const animate = () => {
-      ctx.fillStyle = '#060d1a';
-      ctx.fillRect(0, 0, width, height);
-
-      runPhysics();
-      frame++;
-
-      edgeObjects.forEach(e => drawEdge(e.src, e.tgt));
-      // Draw deps first, seeds on top
-      allNodes.filter(n => !n.isSeed).forEach(drawNode);
-      allNodes.filter(n => n.isSeed).forEach(drawNode);
-
-      animationFrameRef.current = requestAnimationFrame(animate);
-    };
-
-    animate();
-
-    return () => {
-      canvas.removeEventListener('mousedown', handleMouseDown);
-      canvas.removeEventListener('mousemove', handleMouseMove);
-      canvas.removeEventListener('mouseup', handleMouseUp);
-      canvas.removeEventListener('mouseleave', handleMouseUp);
-      canvas.removeEventListener('wheel', handleWheel);
-      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-    };
-  }, [graphData]);
-
-  useEffect(() => {
-    if (activeTab === 'graph' && graphData.nodes?.length > 0) {
-      const cleanup = renderGraph();
-      return cleanup;
+        if (!t.fixed) {
+          t.vx -= (dx / dist) * spring;
+          t.vy -= (dy / dist) * spring;
+          t.vz -= (dz / dist) * spring;
+        }
+      });
     }
-  }, [activeTab, graphData, renderGraph]);
 
-  const exportToCSV = (data, filename) => {
-    if (data.length === 0) return;
-    const headers = Object.keys(data[0]);
-    const csv = [
-      headers.join(','),
-      ...data.map(row => headers.map(h => {
-        const value = row[h] || '';
-        if (String(value).includes(',') || String(value).includes('\n') || String(value).includes('"')) {
-          return `"${String(value).replace(/"/g, '""')}"`;
-        }
-        return value;
-      }).join(','))
-    ].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
+    // ─────────────────────────────────────────────
+    // DRAW EDGES
+    // ─────────────────────────────────────────────
+    graphData.edges.forEach((edge) => {
+      const s = nodeMap.get(edge.source);
+      const t = nodeMap.get(edge.target);
+
+      if (!s || !t) return;
+
+      const rs = rotate3D(s.x, s.y, s.z, rotation.x, rotation.y);
+      const rt = rotate3D(t.x, t.y, t.z, rotation.x, rotation.y);
+
+      const ps = project(rs.x, rs.y, rs.z);
+      const pt = project(rt.x, rt.y, rt.z);
+
+      // curved cyber edge
+      const midX = (ps.x + pt.x) / 2;
+      const midY = (ps.y + pt.y) / 2;
+
+      const curveOffset = 20;
+
+      const cpX = midX + (pt.y - ps.y) * 0.08;
+      const cpY = midY - (pt.x - ps.x) * 0.08 - curveOffset;
+
+      const gradient = ctx.createLinearGradient(ps.x, ps.y, pt.x, pt.y);
+
+      gradient.addColorStop(0, 'rgba(123,47,255,0.10)');
+      gradient.addColorStop(0.5, 'rgba(0,229,255,0.28)');
+      gradient.addColorStop(1, 'rgba(123,47,255,0.10)');
+
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = Math.max(0.4, edge.count * 0.25);
+
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = 'rgba(0,229,255,0.35)';
+
+      ctx.beginPath();
+      ctx.moveTo(ps.x, ps.y);
+      ctx.quadraticCurveTo(cpX, cpY, pt.x, pt.y);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+    });
+
+    // ─────────────────────────────────────────────
+    // DRAW NODES
+    // ─────────────────────────────────────────────
+    const sortedNodes = [...nodes].sort((a, b) => a.z - b.z);
+
+    sortedNodes.forEach((node) => {
+      const r = rotate3D(node.x, node.y, node.z, rotation.x, rotation.y);
+      const p = project(r.x, r.y, r.z);
+
+      const radius = node.size * p.scale * 0.7;
+
+      // OUTER GLOW
+      const glow = ctx.createRadialGradient(
+        p.x,
+        p.y,
+        0,
+        p.x,
+        p.y,
+        radius * 4
+      );
+
+      glow.addColorStop(0, 'rgba(120,160,255,0.35)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius * 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // MAIN NODE
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+
+      const nodeGradient = ctx.createRadialGradient(
+        p.x - radius * 0.3,
+        p.y - radius * 0.3,
+        0,
+        p.x,
+        p.y,
+        radius
+      );
+
+      nodeGradient.addColorStop(0, 'rgba(180,200,255,0.95)');
+      nodeGradient.addColorStop(1, 'rgba(120,140,255,0.85)');
+
+      ctx.fillStyle = nodeGradient;
+
+      ctx.shadowBlur = 18;
+      ctx.shadowColor = 'rgba(120,160,255,0.9)';
+
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+
+      // LABELS ONLY FOR IMPORTANT NODES
+      if (node.importance > 0.15 || radius > 10) {
+        ctx.fillStyle = 'rgba(230,230,255,0.92)';
+        ctx.font = `${Math.max(10, 11 * p.scale)}px 'Space Mono'`;
+        ctx.textAlign = 'center';
+
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(0,229,255,0.7)';
+
+        ctx.fillText(node.label, p.x, p.y - radius - 10);
+
+        ctx.shadowBlur = 0;
+      }
+    });
+
+    frame++;
+    animationFrameRef.current = requestAnimationFrame(animate);
   };
 
-  const exportTrainingData = () => exportToCSV(trainingData, 'training_data.csv');
+  animate();
+
+  return () => {
+    canvas.removeEventListener('mousedown', onMouseDown);
+    canvas.removeEventListener('mousemove', onMouseMove);
+    canvas.removeEventListener('mouseup', onMouseUp);
+    canvas.removeEventListener('mouseleave', onMouseUp);
+
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+  };
+}, [graphData]);
+
+useEffect(() => {
+  if (activeTab === 'graph' && graphData.nodes.length > 0) {
+    const cleanup = renderGraph();
+    return cleanup;
+  }
+}, [activeTab, graphData, renderGraph]);
+
+
+  // ── Export ────────────────────────────────────────────────────────────────────
+  const exportToCSV = (data, filename) => {
+    if (!data.length) return;
+    const headers = Object.keys(data[0]);
+    const csv = [headers.join(','), ...data.map(row => headers.map(h => { const v=row[h]||''; return (String(v).includes(',')||String(v).includes('"')) ? `"${String(v).replace(/"/g,'""')}"` : v; }).join(','))].join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = filename; a.click();
+  };
+  const exportTrainingData    = () => exportToCSV(trainingData,      'training_data.csv');
   const exportCriticalityScores = () => exportToCSV(criticalityScores, 'criticality_scores.csv');
   const exportFundingPriorities = () => exportToCSV(fundingPriorities, 'funding_priorities.csv');
 
-  // -------------------- Chart Helpers --------------------
-  const getTopRepos = () => {
-    return criticalityScores
-      .slice(0, 15)
-      .map(repo => ({
-        name: repo.repo.split('/')[1],
-        score: parseFloat(repo.normalizedScore),
-        winRate: parseFloat(repo.winRate)
-      }));
-  };
-
+  // ── Chart helpers ─────────────────────────────────────────────────────────────
+  const getTopRepos = () => criticalityScores.slice(0,15).map(r => ({ name:r.repo.split('/')[1], score:parseFloat(r.normalizedScore), winRate:parseFloat(r.winRate) }));
   const getTierDistribution = () => {
-    const counts = fundingPriorities.reduce((acc, proj) => {
-      acc[proj.tier] = (acc[proj.tier] || 0) + 1;
-      return acc;
-    }, {});
-    return Object.entries(counts)
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => {
-        const order = ['Critical', 'Important', 'Moderate', 'Supporting', 'Peripheral'];
-        return order.indexOf(a.name) - order.indexOf(b.name);
-      });
+    const counts = fundingPriorities.reduce((a,p)=>{a[p.tier]=(a[p.tier]||0)+1;return a;},{});
+    return Object.entries(counts).map(([name,value])=>({name,value})).sort((a,b)=>['Critical','Important','Moderate','Supporting','Peripheral'].indexOf(a.name)-['Critical','Important','Moderate','Supporting','Peripheral'].indexOf(b.name));
   };
-
   const getFundingByTier = () => {
-    const funding = fundingPriorities.reduce((acc, proj) => {
-      acc[proj.tier] = (acc[proj.tier] || 0) + proj.recommendedFunding;
-      return acc;
-    }, {});
-    return Object.entries(funding)
-      .map(([name, value]) => ({ name, funding: value / 1000 }))
-      .sort((a, b) => {
-        const order = ['Critical', 'Important', 'Moderate', 'Supporting', 'Peripheral'];
-        return order.indexOf(a.name) - order.indexOf(b.name);
-      });
+    const funding = fundingPriorities.reduce((a,p)=>{a[p.tier]=(a[p.tier]||0)+p.recommendedFunding;return a;},{});
+    return Object.entries(funding).map(([name,value])=>({name,funding:value/1000})).sort((a,b)=>['Critical','Important','Moderate','Supporting','Peripheral'].indexOf(a.name)-['Critical','Important','Moderate','Supporting','Peripheral'].indexOf(b.name));
   };
 
-  // -------------------- UI --------------------
+  // ── Tab config ────────────────────────────────────────────────────────────────
+  const TABS = [
+    { id:'generate',       label:'Data',        icon:Database },
+    { id:'scores',         label:'Scores',      icon:TrendingUp },
+    { id:'funding',        label:'Funding',     icon:Award },
+    { id:'visualizations', label:'Charts',      icon:BarChart2 },
+    { id:'graph',          label:'Graph',       icon:Network },
+    { id:'gnn',            label:'GNN',         icon:Cpu },
+    { id:'originality',    label:'Originality',  icon:Layers },
+  ];
+
+  // ── Render ────────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-6 mb-6 border border-white/20">
-          <div className="flex items-center gap-3 mb-2">
-            <GitBranch className="text-purple-400" size={32} />
-            <h1 className="text-3xl font-bold text-white">DeepFunding Project Analyzer</h1>
+    <div style={{ minHeight:'100vh', background:'var(--bg)', fontFamily:'var(--sans)' }}>
+
+      {/* ── TOPBAR ── */}
+      <div style={{
+        position:'sticky', top:0, zIndex:100,
+        background:'rgba(6,6,8,0.95)', backdropFilter:'blur(12px)',
+        borderBottom:'1px solid var(--border)',
+        display:'flex', alignItems:'center', justifyContent:'space-between',
+        padding:'0 32px', height:52
+      }}>
+        <div style={{ display:'flex', alignItems:'center', gap:16 }}>
+          <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+            <div style={{ width:8, height:8, borderRadius:'50%', background:'var(--accent)', boxShadow:'0 0 10px var(--accent)' }} />
+            <span style={{ fontFamily:'var(--mono)', fontSize:12, fontWeight:700, color:'var(--accent)', letterSpacing:3, textTransform:'uppercase' }}>DeepFunding</span>
           </div>
-          <p className="text-purple-200">Generate training data, calculate criticality scores, and analyze funding priorities for Ethereum ecosystem projects</p>
+          <div style={{ width:1, height:20, background:'var(--border)' }} />
+          <span style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)', letterSpacing:1 }}>Ethereum Ecosystem Analyzer</span>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-2 mb-6 overflow-x-auto">
-          {['generate', 'scores', 'funding', 'visualizations', 'graph', 'gnn', 'originality'].map(tab => (
+        <div style={{ display:'flex', alignItems:'center', gap:24 }}>
+          {/* Live stats */}
+          {[
+            { label:'ROWS', value: trainingData.length || '—', color:'var(--accent)' },
+            { label:'REPOS', value: criticalityScores.length || '—', color:'var(--green)' },
+            { label:'FUNDED', value: fundingPriorities.filter(p=>p.tier==='Critical').length || '—', color:'var(--red)' },
+          ].map(s => (
+            <div key={s.label} style={{ display:'flex', alignItems:'center', gap:6 }}>
+              <span style={{ fontFamily:'var(--mono)', fontSize:9, color:'var(--muted)', letterSpacing:2 }}>{s.label}</span>
+              <span style={{ fontFamily:'var(--mono)', fontSize:13, fontWeight:700, color:s.color }}>{s.value}</span>
+            </div>
+          ))}
+          <div style={{ width:1, height:20, background:'var(--border)' }} />
+          <span style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)' }}>{clock}</span>
+        </div>
+      </div>
+
+      <div style={{ maxWidth:1400, margin:'0 auto', padding:'32px 32px 80px' }}>
+
+        {/* ── HERO STRIP ── */}
+        <div style={{
+          marginBottom:32, padding:'20px 28px',
+          background:'linear-gradient(135deg, rgba(0,229,255,0.04), rgba(123,47,255,0.04))',
+          border:'1px solid var(--border)', borderRadius:6,
+          display:'flex', alignItems:'center', justifyContent:'space-between', gap:24
+        }}>
+          <div>
+            <div style={{ fontFamily:'var(--mono)', fontSize:22, fontWeight:700, color:'var(--text)', letterSpacing:-0.5, marginBottom:6 }}>
+              Repo Criticality <span className="glow-cyan" style={{ color:'var(--accent)' }}>Intelligence</span> System
+            </div>
+            <div style={{ fontFamily:'var(--sans)', fontSize:13, color:'var(--muted)', lineHeight:1.5 }}>
+              Graph neural network analysis of pairwise juror comparisons across the Ethereum open-source ecosystem.
+              Bradley-Terry ranking · GraphSAGE encoder · Originality weight prediction
+            </div>
+          </div>
+          <div style={{ display:'flex', gap:12, flexShrink:0 }}>
+            <div style={{ textAlign:'center' }}>
+              <div style={{ fontFamily:'var(--mono)', fontSize:20, fontWeight:700, color:'var(--accent)' }}>45</div>
+              <div style={{ fontFamily:'var(--mono)', fontSize:9, color:'var(--muted)', letterSpacing:1 }}>SEED REPOS</div>
+            </div>
+            <div style={{ width:1, background:'var(--border)' }} />
+            <div style={{ textAlign:'center' }}>
+              <div style={{ fontFamily:'var(--mono)', fontSize:20, fontWeight:700, color:'var(--green)' }}>98</div>
+              <div style={{ fontFamily:'var(--mono)', fontSize:9, color:'var(--muted)', letterSpacing:1 }}>TARGETS</div>
+            </div>
+            <div style={{ width:1, background:'var(--border)' }} />
+            <div style={{ textAlign:'center' }}>
+              <div style={{ fontFamily:'var(--mono)', fontSize:20, fontWeight:700, color:'var(--amber)' }}>3677</div>
+              <div style={{ fontFamily:'var(--mono)', fontSize:9, color:'var(--muted)', letterSpacing:1 }}>DEPS</div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── TABS ── */}
+        <div style={{ display:'flex', gap:4, marginBottom:24, borderBottom:'1px solid var(--border)', paddingBottom:0 }}>
+          {TABS.map(({ id, label, icon: Icon }) => (
             <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-6 py-3 rounded-lg font-semibold transition-all whitespace-nowrap ${
-                activeTab === tab
-                  ? 'bg-purple-600 text-white shadow-lg'
-                  : 'bg-white/10 text-purple-200 hover:bg-white/20'
-              }`}
+              key={id}
+              onClick={() => setActiveTab(id)}
+              className={activeTab === id ? 'tab-active' : ''}
+              style={{
+                display:'flex', alignItems:'center', gap:7,
+                padding:'10px 18px',
+                background: activeTab === id ? 'rgba(0,229,255,0.08)' : 'transparent',
+                border:'1px solid transparent',
+                borderBottom: activeTab === id ? '2px solid var(--accent)' : '2px solid transparent',
+                borderRadius:'4px 4px 0 0',
+                color: activeTab === id ? 'var(--accent)' : 'var(--muted)',
+                fontFamily:'var(--mono)', fontSize:11, fontWeight:700,
+                letterSpacing:1.5, textTransform:'uppercase',
+                cursor:'pointer', transition:'all 0.15s',
+                marginBottom:-1
+              }}
             >
-              {tab === 'graph'       && <Network   className="inline mr-2" size={16} />}
-              {tab === 'gnn'         && <Cpu       className="inline mr-2" size={16} />}
-              {tab === 'originality' && <Sparkles  className="inline mr-2" size={16} />}
-              {tab === 'gnn' ? 'GNN Ranking' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+              <Icon size={13} /> {label}
             </button>
           ))}
         </div>
 
-        {/* Upload / Generate Tab */}
+        {/* ════════════════════════════════════════════════════════ DATA TAB */}
         {activeTab === 'generate' && (
-          <div className="space-y-6 bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-            <div className="flex gap-4 mb-6">
-              <button
-                onClick={() => setDataMode('upload')}
-                className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all ${
-                  dataMode === 'upload'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-white/10 text-purple-300 hover:bg-white/20'
-                }`}
-              >
-                <Upload size={20} /> Upload Dataset
-              </button>
+          <div className="panel-in" style={{ display:'grid', gridTemplateColumns:'320px 1fr', gap:20, alignItems:'start' }}>
 
-              <button
-                onClick={() => setDataMode('generate')}
-                className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all ${
-                  dataMode === 'generate'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-white/10 text-purple-300 hover:bg-white/20'
-                }`}
-              >
-                <Play size={20} /> Generate Dataset
-              </button>
-            </div>
+            {/* Left sidebar */}
+            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
+              <Panel>
+                <SectionTitle icon={Database} label="Data Source" />
+                <div style={{ display:'flex', gap:8, marginBottom:20 }}>
+                  {['upload','generate'].map(m => (
+                    <button key={m} onClick={() => setDataMode(m)} style={{
+                      flex:1, padding:'8px 0',
+                      background: dataMode===m ? 'rgba(0,229,255,0.1)' : 'var(--surface)',
+                      border:`1px solid ${dataMode===m ? 'var(--accent)' : 'var(--border2)'}`,
+                      borderRadius:4, color: dataMode===m ? 'var(--accent)' : 'var(--muted)',
+                      fontFamily:'var(--mono)', fontSize:10, fontWeight:700,
+                      letterSpacing:1.5, textTransform:'uppercase', cursor:'pointer'
+                    }}>
+                      {m === 'upload' ? <><Upload size={10} style={{display:'inline',marginRight:4}}/> Upload</> : <><Play size={10} style={{display:'inline',marginRight:4}}/> Generate</>}
+                    </button>
+                  ))}
+                </div>
 
-            {dataMode === 'upload' && (
-              <div className="space-y-4">
-                <h2 className="text-xl font-bold text-white">Upload Training Dataset (CSV)</h2>
-                <input
-                  type="file"
-                  accept=".csv"
-                  onChange={handleFileUpload}
-                  className="block w-full text-white border border-white/20 rounded-lg p-2 bg-white/10"
-                />
-                {trainingData.length > 0 && (
-                  <div className="text-purple-300 mt-3">
-                    ✅ Loaded {trainingData.length} records from CSV
+                {dataMode === 'upload' && (
+                  <div>
+                    <div style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)', letterSpacing:1, marginBottom:8 }}>CSV FILE</div>
+                    <input type="file" accept=".csv" onChange={handleFileUpload} style={{ width:'100%' }} />
+                    {trainingData.length > 0 && <div style={{ fontFamily:'var(--mono)', fontSize:11, color:'var(--green)', marginTop:10 }}>✓ {trainingData.length} records loaded</div>}
                   </div>
                 )}
-              </div>
-            )}
 
-            {dataMode === 'generate' && (
-              <div>
-                <h2 className="text-xl font-bold text-white mb-3">Generate Synthetic Data</h2>
-                <label className="block text-purple-200 mb-2">Number of Comparisons</label>
-                <input
-                  type="number"
-                  value={numComparisons}
-                  onChange={(e) => setNumComparisons(parseInt(e.target.value))}
-                  min="10"
-                  max="1000"
-                  className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white"
-                />
-                <button
-                  onClick={generateTrainingData}
-                  disabled={generating}
-                  className="mt-4 flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-pink-700 disabled:opacity-50 transition-all"
-                >
-                  <Play size={20} />
-                  {generating ? 'Generating...' : 'Generate Training Data'}
-                </button>
-              </div>
-            )}
+                {dataMode === 'generate' && (
+                  <div>
+                    <div style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)', letterSpacing:1, marginBottom:8 }}>COMPARISONS</div>
+                    <input type="number" value={numComparisons} onChange={e => setNumComparisons(parseInt(e.target.value))} min="10" max="1000" style={{ width:'100%', marginBottom:16 }} />
+                    <Btn onClick={generateTrainingData} disabled={generating} style={{ width:'100%', justifyContent:'center' }}>
+                      <Zap size={13} /> {generating ? 'GENERATING...' : 'GENERATE DATA'}
+                    </Btn>
+                  </div>
+                )}
+              </Panel>
 
-            {trainingData.length > 0 && (
-              <div className="mt-6">
-                <h3 className="text-xl font-semibold text-white mb-3">
-                  Loaded {trainingData.length} Comparisons
-                </h3>
-                <div className="bg-black/30 rounded-lg p-4 mb-4 max-h-64 overflow-auto">
-                  <table className="w-full text-xs">
-                    <thead className="text-purple-300 border-b border-white/20 sticky top-0 bg-slate-900">
-                      <tr>
-                        <th className="p-2 text-left">Timestamp</th>
-                        <th className="p-2 text-left">Juror</th>
-                        <th className="p-2 text-left">Repo A</th>
-                        <th className="p-2 text-left">Repo B</th>
-                        <th className="p-2 text-left">Parent</th>
-                        <th className="p-2 text-left">Choice</th>
-                        <th className="p-2 text-left">Mult</th>
-                        <th className="p-2 text-left">Reasoning</th>
+              {trainingData.length > 0 && (
+                <Panel>
+                  <SectionTitle icon={Activity} label="Actions" />
+                  <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                    <Btn onClick={calculateCriticalityScores} style={{ width:'100%', justifyContent:'center' }}>
+                      <TrendingUp size={13} /> CALC SCORES
+                    </Btn>
+                    <Btn onClick={exportTrainingData} variant="secondary" style={{ width:'100%', justifyContent:'center' }}>
+                      <Download size={13} /> EXPORT CSV
+                    </Btn>
+                  </div>
+                </Panel>
+              )}
+            </div>
+
+            {/* Right — data table */}
+            <Panel style={{ padding:0, overflow:'hidden' }}>
+              {trainingData.length > 0 ? (
+                <>
+                  <div style={{ padding:'16px 20px', borderBottom:'1px solid var(--border)', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+                    <span style={{ fontFamily:'var(--mono)', fontSize:11, color:'var(--accent)', letterSpacing:2, textTransform:'uppercase' }}>
+                      Comparison Matrix <span style={{ color:'var(--muted)' }}>/ {trainingData.length} rows</span>
+                    </span>
+                    <span style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)' }}>showing first 50</span>
+                  </div>
+                  <div style={{ overflowX:'auto', overflowY:'auto', maxHeight:560 }}>
+                    <table style={{ width:'100%', borderCollapse:'collapse', fontSize:11 }}>
+                      <thead>
+                        <tr style={{ background:'var(--surface)', position:'sticky', top:0 }}>
+                          {['#','Repo A','Repo B','Parent','Choice','Mult'].map(h => (
+                            <th key={h} style={{ padding:'10px 14px', textAlign:'left', fontFamily:'var(--mono)', fontSize:9, color:'var(--muted)', letterSpacing:2, textTransform:'uppercase', borderBottom:'1px solid var(--border)' }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {trainingData.slice(0,50).map((row, idx) => (
+                          <tr key={idx} className="data-row" style={{ borderBottom:'1px solid rgba(30,30,46,0.6)' }}>
+                            <td style={{ padding:'8px 14px', fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)' }}>{idx+1}</td>
+                            <td style={{ padding:'8px 14px', fontFamily:'var(--mono)', fontSize:10, color:'var(--text)' }}>{row.repo_a}</td>
+                            <td style={{ padding:'8px 14px', fontFamily:'var(--mono)', fontSize:10, color:'var(--text)' }}>{row.repo_b}</td>
+                            <td style={{ padding:'8px 14px', fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)' }}>{row.parent}</td>
+                            <td style={{ padding:'8px 14px', fontFamily:'var(--mono)', fontSize:11, fontWeight:700, color: String(row.choice) === '1' ? 'var(--accent)' : 'var(--amber)' }}>{row.choice}</td>
+                            <td style={{ padding:'8px 14px', fontFamily:'var(--mono)', fontSize:10, color:'var(--green)' }}>{row.multiplier}×</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              ) : (
+                <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', height:400, gap:16 }}>
+                  <Terminal size={48} style={{ color:'var(--border2)' }} />
+                  <div style={{ fontFamily:'var(--mono)', fontSize:13, color:'var(--muted)' }}>
+                    awaiting data<span className="cursor" />
+                  </div>
+                  <div style={{ fontFamily:'var(--mono)', fontSize:11, color:'var(--border2)' }}>Upload a CSV or generate synthetic comparisons</div>
+                </div>
+              )}
+            </Panel>
+          </div>
+        )}
+
+        {/* ════════════════════════════════════════════════════════ SCORES TAB */}
+        {activeTab === 'scores' && (
+          <div className="panel-in">
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+              <SectionTitle icon={TrendingUp} label="Criticality Scores" sub={`/ ${criticalityScores.length} repos ranked`} />
+              <div style={{ display:'flex', gap:8 }}>
+                <Btn onClick={calculateCriticalityScores} disabled={trainingData.length===0}>
+                  <Zap size={13} /> RUN SCORING
+                </Btn>
+                {criticalityScores.length > 0 && (
+                  <Btn onClick={exportCriticalityScores} variant="secondary">
+                    <Download size={13} /> EXPORT
+                  </Btn>
+                )}
+              </div>
+            </div>
+
+            {criticalityScores.length > 0 ? (
+              <Panel style={{ padding:0, overflow:'hidden' }}>
+                <div style={{ overflowY:'auto', maxHeight:600 }}>
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead>
+                      <tr style={{ background:'var(--surface)', position:'sticky', top:0 }}>
+                        {['#','Repository','Score','Win Rate','Avg ×','Comparisons','Bar'].map(h => (
+                          <th key={h} style={{ padding:'12px 16px', textAlign:'left', fontFamily:'var(--mono)', fontSize:9, color:'var(--muted)', letterSpacing:2, textTransform:'uppercase', borderBottom:'1px solid var(--border)' }}>{h}</th>
+                        ))}
                       </tr>
                     </thead>
-                    <tbody className="text-white">
-                      {trainingData.slice(0, 50).map((row, idx) => (
-                        <tr key={idx} className="border-b border-white/10">
-                          <td className="p-2">{row.timestamp || '-'}</td>
-                          <td className="p-2">{row.juror || '-'}</td>
-                          <td className="p-2">{row.repo_a}</td>
-                          <td className="p-2">{row.repo_b}</td>
-                          <td className="p-2">{row.parent}</td>
-                          <td className="p-2 text-center">{row.choice}</td>
-                          <td className="p-2 text-center">{row.multiplier}</td>
-                          <td className="p-2 text-xs">{row.reasoning ? row.reasoning.substring(0, 50) + '...' : '-'}</td>
+                    <tbody>
+                      {criticalityScores.map((row, idx) => (
+                        <tr key={idx} className="data-row" style={{ borderBottom:'1px solid rgba(30,30,46,0.5)' }}>
+                          <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:11, color:'var(--muted)' }}>{idx+1}</td>
+                          <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:11, color:'var(--text)' }}>{row.repo}</td>
+                          <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:13, fontWeight:700, color:'var(--accent)' }}>{row.normalizedScore}</td>
+                          <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:11, color: parseFloat(row.winRate)>50?'var(--green)':'var(--amber)' }}>{row.winRate}%</td>
+                          <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:11, color:'var(--text)' }}>{row.avgMultiplier}×</td>
+                          <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:11, color:'var(--muted)' }}>{row.totalComparisons}</td>
+                          <td style={{ padding:'10px 16px', minWidth:120 }}>
+                            <div style={{ height:4, background:'var(--border)', borderRadius:2 }}>
+                              <div style={{ height:'100%', width:`${row.normalizedScore}%`, background:'linear-gradient(90deg,var(--accent),var(--accent2))', borderRadius:2, transition:'width 0.5s ease' }} />
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  {trainingData.length > 50 && (
-                    <div className="text-purple-300 text-center mt-2">
-                      Showing first 50 of {trainingData.length} records
-                    </div>
-                  )}
                 </div>
-                <button
-                  onClick={exportTrainingData}
-                  className="flex items-center gap-2 px-6 py-3 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 transition-all"
-                >
-                  <Download size={20} /> Export CSV
-                </button>
-              </div>
+              </Panel>
+            ) : (
+              <Panel>
+                <div style={{ textAlign:'center', padding:60, color:'var(--muted)', fontFamily:'var(--mono)', fontSize:12 }}>
+                  {trainingData.length === 0 ? '← Load data first' : 'Click RUN SCORING to compute'}
+                </div>
+              </Panel>
             )}
           </div>
         )}
 
-        {/* Criticality Scores Tab */}
-        {activeTab === 'scores' && (
-          <div className="space-y-6">
-            <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-              <h2 className="text-2xl font-bold text-white mb-4">Criticality Scores</h2>
-              
-              <button
-                onClick={calculateCriticalityScores}
-                disabled={trainingData.length === 0}
-                className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-green-600 to-teal-600 text-white rounded-lg font-semibold hover:from-green-700 hover:to-teal-700 disabled:opacity-50 mb-6 transition-all"
-              >
-                <TrendingUp size={20} />
-                Calculate Scores
-              </button>
-
-              {criticalityScores.length > 0 && (
-                <>
-                  <button
-                    onClick={exportCriticalityScores}
-                    className="flex items-center gap-2 px-6 py-3 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 mb-6 transition-all"
-                  >
-                    <Download size={20} />
-                    Export Scores
-                  </button>
-
-                  <div className="bg-black/30 rounded-lg p-4 max-h-96 overflow-auto">
-                    <table className="w-full text-sm">
-                      <thead className="text-purple-300 border-b border-white/20">
-                        <tr>
-                          <th className="p-2 text-left">Rank</th>
-                          <th className="p-2 text-left">Repository</th>
-                          <th className="p-2 text-left">Score</th>
-                          <th className="p-2 text-left">Win Rate</th>
-                          <th className="p-2 text-left">Avg Multiplier</th>
-                          <th className="p-2 text-left">Comparisons</th>
-                        </tr>
-                      </thead>
-                      <tbody className="text-white">
-                        {criticalityScores.map((row, idx) => (
-                          <tr key={idx} className="border-b border-white/10">
-                            <td className="p-2">{idx + 1}</td>
-                            <td className="p-2 text-xs">{row.repo}</td>
-                            <td className="p-2">
-                              <span className="font-semibold text-purple-400">
-                                {row.normalizedScore}
-                              </span>
-                            </td>
-                            <td className="p-2">{row.winRate}%</td>
-                            <td className="p-2">{row.avgMultiplier}</td>
-                            <td className="p-2">{row.totalComparisons}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Funding Priorities Tab */}
+        {/* ════════════════════════════════════════════════════════ FUNDING TAB */}
         {activeTab === 'funding' && (
-          <div className="space-y-6">
-            <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-              <h2 className="text-2xl font-bold text-white mb-4">Funding Priorities</h2>
-              
+          <div className="panel-in">
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+              <SectionTitle icon={Award} label="Funding Priorities" sub={`/ ${fundingPriorities.length} projects`} />
               {fundingPriorities.length > 0 && (
-                <>
-                  <button
-                    onClick={exportFundingPriorities}
-                    className="flex items-center gap-2 px-6 py-3 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 mb-6 transition-all"
-                  >
-                    <Download size={20} />
-                    Export Priorities
-                  </button>
+                <Btn onClick={exportFundingPriorities} variant="secondary"><Download size={13} /> EXPORT</Btn>
+              )}
+            </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                    <div className="bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg p-4">
-                      <div className="text-purple-200 text-sm">Critical Projects</div>
-                      <div className="text-3xl font-bold text-white">
-                        {fundingPriorities.filter(p => p.tier === 'Critical').length}
-                      </div>
-                    </div>
-                    <div className="bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg p-4">
-                      <div className="text-blue-200 text-sm">Total Funding</div>
-                      <div className="text-3xl font-bold text-white">
-                        ${(fundingPriorities.reduce((sum, p) => sum + p.recommendedFunding, 0) / 1000).toFixed(0)}K
-                      </div>
-                    </div>
-                    <div className="bg-gradient-to-br from-green-600 to-green-800 rounded-lg p-4">
-                      <div className="text-green-200 text-sm">Avg Win Rate</div>
-                      <div className="text-3xl font-bold text-white">
-                        {(fundingPriorities.reduce((sum, p) => sum + parseFloat(p.winRate), 0) / fundingPriorities.length).toFixed(1)}%
-                      </div>
-                    </div>
-                    <div className="bg-gradient-to-br from-pink-600 to-pink-800 rounded-lg p-4">
-                      <div className="text-pink-200 text-sm">Projects Analyzed</div>
-                      <div className="text-3xl font-bold text-white">
-                        {fundingPriorities.length}
-                      </div>
-                    </div>
-                  </div>
+            {fundingPriorities.length > 0 ? (
+              <>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:12, marginBottom:24 }}>
+                  <StatCard label="Critical Projects" value={fundingPriorities.filter(p=>p.tier==='Critical').length} icon={Zap} accent="var(--red)" />
+                  <StatCard label="Total Funding" value={`$${(fundingPriorities.reduce((s,p)=>s+p.recommendedFunding,0)/1000).toFixed(0)}K`} icon={Award} accent="var(--green)" />
+                  <StatCard label="Avg Win Rate" value={`${(fundingPriorities.reduce((s,p)=>s+parseFloat(p.winRate),0)/fundingPriorities.length).toFixed(1)}%`} icon={TrendingUp} accent="var(--accent)" />
+                  <StatCard label="Projects Analyzed" value={fundingPriorities.length} icon={Database} accent="var(--amber)" />
+                </div>
 
-                  <div className="bg-black/30 rounded-lg p-4 max-h-96 overflow-auto">
-                    <table className="w-full text-sm">
-                      <thead className="text-purple-300 border-b border-white/20">
-                        <tr>
-                          <th className="p-2 text-left">Rank</th>
-                          <th className="p-2 text-left">Repository</th>
-                          <th className="p-2 text-left">Tier</th>
-                          <th className="p-2 text-left">Score</th>
-                          <th className="p-2 text-left">Funding Level</th>
-                          <th className="p-2 text-left">Recommended $</th>
+                <Panel style={{ padding:0, overflow:'hidden' }}>
+                  <div style={{ overflowY:'auto', maxHeight:520 }}>
+                    <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                      <thead>
+                        <tr style={{ background:'var(--surface)', position:'sticky', top:0 }}>
+                          {['#','Repository','Tier','Score','Funding Level','Recommended'].map(h => (
+                            <th key={h} style={{ padding:'12px 16px', textAlign:'left', fontFamily:'var(--mono)', fontSize:9, color:'var(--muted)', letterSpacing:2, textTransform:'uppercase', borderBottom:'1px solid var(--border)' }}>{h}</th>
+                          ))}
                         </tr>
                       </thead>
-                      <tbody className="text-white">
-                        {fundingPriorities.map((row) => (
-                          <tr key={row.rank} className="border-b border-white/10">
-                            <td className="p-2">{row.rank}</td>
-                            <td className="p-2 text-xs">{row.repo}</td>
-                            <td className="p-2">
-                              <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                                row.tier === 'Critical' ? 'bg-red-600' :
-                                row.tier === 'Important' ? 'bg-orange-600' :
-                                row.tier === 'Moderate' ? 'bg-yellow-600' :
-                                row.tier === 'Supporting' ? 'bg-blue-600' :
-                                'bg-gray-600'
-                              }`}>
-                                {row.tier}
-                              </span>
-                            </td>
-                            <td className="p-2 font-semibold text-purple-400">{row.criticalityScore}</td>
-                            <td className="p-2 text-xs">{row.fundingLevel}</td>
-                            <td className="p-2 font-semibold text-green-400">
-                              ${(row.recommendedFunding / 1000).toFixed(0)}K
-                            </td>
+                      <tbody>
+                        {fundingPriorities.map(row => (
+                          <tr key={row.rank} className="data-row" style={{ borderBottom:'1px solid rgba(30,30,46,0.5)' }}>
+                            <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:11, color:'var(--muted)' }}>{row.rank}</td>
+                            <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:11, color:'var(--text)' }}>{row.repo}</td>
+                            <td style={{ padding:'10px 16px' }}><TierBadge tier={row.tier} /></td>
+                            <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:13, fontWeight:700, color:'var(--accent)' }}>{typeof row.criticalityScore === 'number' ? row.criticalityScore.toFixed(1) : row.criticalityScore}</td>
+                            <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)' }}>{row.fundingLevel}</td>
+                            <td style={{ padding:'10px 16px', fontFamily:'var(--mono)', fontSize:13, fontWeight:700, color:'var(--green)' }}>${(row.recommendedFunding/1000).toFixed(0)}K</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </>
-              )}
-
-              {fundingPriorities.length === 0 && (
-                <div className="text-center text-purple-300 py-12">
-                  Calculate criticality scores first to see funding priorities
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Visualizations Tab */}
-        {activeTab === 'visualizations' && (
-          <div className="space-y-6">
-            {criticalityScores.length > 0 ? (
-              <>
-                <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-                  <h3 className="text-xl font-bold text-white mb-4">Top 15 Repositories by Criticality Score</h3>
-                  <ResponsiveContainer width="100%" height={400}>
-                    <BarChart data={getTopRepos()}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#ffffff20" />
-                      <XAxis dataKey="name" angle={-45} textAnchor="end" height={120} stroke="#fff" />
-                      <YAxis stroke="#fff" />
-                      <Tooltip 
-                        contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #ffffff20', borderRadius: '8px' }}
-                        labelStyle={{ color: '#fff' }}
-                      />
-                      <Legend />
-                      <Bar dataKey="score" fill="#a855f7" name="Criticality Score" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-                  <h3 className="text-xl font-bold text-white mb-4">Criticality Score vs Win Rate</h3>
-                  <ResponsiveContainer width="100%" height={400}>
-                    <ScatterChart>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#ffffff20" />
-                      <XAxis dataKey="score" name="Score" stroke="#fff" />
-                      <YAxis dataKey="winRate" name="Win Rate" stroke="#fff" />
-                      <Tooltip 
-                        cursor={{ strokeDasharray: '3 3' }}
-                        contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #ffffff20', borderRadius: '8px' }}
-                        labelStyle={{ color: '#fff' }}
-                      />
-                      <Scatter data={getTopRepos()} fill="#ec4899" />
-                    </ScatterChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-                    <h3 className="text-xl font-bold text-white mb-4">Project Distribution by Tier</h3>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={getTierDistribution()}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#ffffff20" />
-                        <XAxis dataKey="name" stroke="#fff" />
-                        <YAxis stroke="#fff" />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #ffffff20', borderRadius: '8px' }}
-                          labelStyle={{ color: '#fff' }}
-                        />
-                        <Bar dataKey="value" fill="#10b981" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-                    <h3 className="text-xl font-bold text-white mb-4">Funding Allocation by Tier (K$)</h3>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={getFundingByTier()}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#ffffff20" />
-                        <XAxis dataKey="name" stroke="#fff" />
-                        <YAxis stroke="#fff" />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #ffffff20', borderRadius: '8px' }}
-                          labelStyle={{ color: '#fff' }}
-                        />
-                        <Bar dataKey="funding" fill="#3b82f6" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
+                </Panel>
               </>
             ) : (
-              <div className="bg-white/10 backdrop-blur-lg rounded-xl p-12 border border-white/20 text-center">
-                <FileText className="mx-auto mb-4 text-purple-400" size={64} />
-                <h3 className="text-2xl font-bold text-white mb-2">No Data to Visualize</h3>
-                <p className="text-purple-300">Generate training data and calculate criticality scores first</p>
-              </div>
+              <Panel>
+                <div style={{ textAlign:'center', padding:60, color:'var(--muted)', fontFamily:'var(--mono)', fontSize:12 }}>
+                  Calculate criticality scores first
+                </div>
+              </Panel>
             )}
           </div>
         )}
 
-        {/* Dependency Graph Tab */}
-        {activeTab === 'graph' && (
-          <div className="space-y-6">
-            <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
-              <h2 className="text-2xl font-bold text-white mb-4">Dependency Graph</h2>
-              
-              <div className="flex items-center gap-4 mb-6">
-                <button
-                  onClick={buildDependencyGraph}
-                  disabled={trainingData.length === 0}
-                  className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded-lg font-semibold hover:from-cyan-700 hover:to-blue-700 disabled:opacity-50 transition-all"
-                >
-                  <Network size={20} />
-                  Build Graph
-                </button>
+        {/* ════════════════════════════════════════════════════════ CHARTS TAB */}
+        {activeTab === 'visualizations' && (
+          <div className="panel-in">
+            <SectionTitle icon={BarChart2} label="Analytics" sub={`/ ${criticalityScores.length} repos`} />
+            {criticalityScores.length > 0 ? (
+              <div style={{ display:'grid', gridTemplateColumns:'1fr', gap:20 }}>
 
-                <div className="flex items-center gap-2">
-                  <label className="text-purple-200 text-sm">Min Edge Count:</label>
-                  <input
-                    type="number"
-                    value={minEdgeCount}
-                    onChange={(e) => setMinEdgeCount(parseInt(e.target.value))}
-                    min="1"
-                    max="10"
-                    className="w-20 px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm"
-                  />
+                <Panel>
+                  <div style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)', letterSpacing:2, textTransform:'uppercase', marginBottom:16 }}>Top 15 by Criticality Score</div>
+                  <ResponsiveContainer width="100%" height={340}>
+                    <BarChart data={getTopRepos()} margin={{ bottom:60 }}>
+                      <CartesianGrid strokeDasharray="2 4" stroke="#1e1e2e" />
+                      <XAxis dataKey="name" angle={-45} textAnchor="end" height={100} tick={{ fill:'#5a5a7a', fontSize:10, fontFamily:"'Space Mono'" }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fill:'#5a5a7a', fontSize:10, fontFamily:"'Space Mono'" }} axisLine={false} tickLine={false} />
+                      <Tooltip {...ChartTooltipStyle} />
+                      <Bar dataKey="score" name="Score" radius={[2,2,0,0]}>
+                        {getTopRepos().map((_, i) => <Cell key={i} fill={i===0?'#00e5ff':i<3?'#7b2fff':'#2a2a4e'} />)}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </Panel>
+
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20 }}>
+                  <Panel>
+                    <div style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)', letterSpacing:2, textTransform:'uppercase', marginBottom:16 }}>Score vs Win Rate</div>
+                    <ResponsiveContainer width="100%" height={260}>
+                      <ScatterChart>
+                        <CartesianGrid strokeDasharray="2 4" stroke="#1e1e2e" />
+                        <XAxis dataKey="score" name="Score" tick={{ fill:'#5a5a7a', fontSize:10 }} axisLine={false} tickLine={false} />
+                        <YAxis dataKey="winRate" name="Win Rate" tick={{ fill:'#5a5a7a', fontSize:10 }} axisLine={false} tickLine={false} />
+                        <Tooltip {...ChartTooltipStyle} cursor={{ strokeDasharray:'3 3', stroke:'#2a2a3e' }} />
+                        <Scatter data={getTopRepos()} fill="#00e5ff" fillOpacity={0.7} />
+                      </ScatterChart>
+                    </ResponsiveContainer>
+                  </Panel>
+
+                  <Panel>
+                    <div style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)', letterSpacing:2, textTransform:'uppercase', marginBottom:16 }}>Tier Distribution</div>
+                    <ResponsiveContainer width="100%" height={260}>
+                      <BarChart data={getTierDistribution()}>
+                        <CartesianGrid strokeDasharray="2 4" stroke="#1e1e2e" />
+                        <XAxis dataKey="name" tick={{ fill:'#5a5a7a', fontSize:10 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fill:'#5a5a7a', fontSize:10 }} axisLine={false} tickLine={false} />
+                        <Tooltip {...ChartTooltipStyle} />
+                        <Bar dataKey="value" name="Projects" radius={[2,2,0,0]}>
+                          {getTierDistribution().map((entry, i) => (
+                            <Cell key={i} fill={TIER_CONFIG[entry.name]?.color || '#4a4a6a'} fillOpacity={0.8} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </Panel>
+
+                  <Panel style={{ gridColumn:'1/-1' }}>
+                    <div style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)', letterSpacing:2, textTransform:'uppercase', marginBottom:16 }}>Funding Allocation by Tier ($K)</div>
+                    <ResponsiveContainer width="100%" height={200}>
+                      <BarChart data={getFundingByTier()} layout="vertical">
+                        <CartesianGrid strokeDasharray="2 4" stroke="#1e1e2e" horizontal={false} />
+                        <XAxis type="number" tick={{ fill:'#5a5a7a', fontSize:10 }} axisLine={false} tickLine={false} />
+                        <YAxis type="category" dataKey="name" width={90} tick={{ fill:'#5a5a7a', fontSize:10 }} axisLine={false} tickLine={false} />
+                        <Tooltip {...ChartTooltipStyle} />
+                        <Bar dataKey="funding" name="Funding $K" radius={[0,2,2,0]}>
+                          {getFundingByTier().map((entry, i) => (
+                            <Cell key={i} fill={TIER_CONFIG[entry.name]?.color || '#4a4a6a'} fillOpacity={0.75} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </Panel>
                 </div>
-
-                {graphData.nodes?.length > 0 && (
-                  <div className="text-purple-300 text-sm">
-                    {graphData.nodes.filter(n => n.isSeed).length} seed nodes, {graphData.nodes.filter(n => !n.isSeed).length} dependencies, {graphData.edges.length} edges
-                  </div>
-                )}
               </div>
-
-              {graphData.nodes?.length > 0 ? (
-                <div className="bg-black/30 rounded-lg p-4 border border-white/10">
-                  <canvas 
-                    ref={canvasRef} 
-                    className="w-full rounded-lg"
-                    style={{ height: '700px', cursor: 'grab' }}
-                  />
-                  <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="bg-purple-900/30 rounded-lg p-3">
-                      <div className="text-purple-300 text-xs mb-1">Drag Nodes</div>
-                      <div className="text-white text-sm">Click and drag any node to reposition</div>
-                    </div>
-                    <div className="bg-blue-900/30 rounded-lg p-3">
-                      <div className="text-blue-300 text-xs mb-1">Pan View</div>
-                      <div className="text-white text-sm">Drag background to pan around</div>
-                    </div>
-                    <div className="bg-cyan-900/30 rounded-lg p-3">
-                      <div className="text-cyan-300 text-xs mb-1">Zoom</div>
-                      <div className="text-white text-sm">Scroll wheel to zoom in/out</div>
-                    </div>
-                  </div>
+            ) : (
+              <Panel>
+                <div style={{ textAlign:'center', padding:80, color:'var(--muted)', fontFamily:'var(--mono)', fontSize:12 }}>
+                  No data — calculate criticality scores first
                 </div>
-              ) : (
-                <div className="bg-black/30 rounded-lg p-12 border border-white/10 text-center">
-                  <Network className="mx-auto mb-4 text-purple-400" size={64} />
-                  <h3 className="text-2xl font-bold text-white mb-2">No Graph Data</h3>
-                  <p className="text-purple-300">Load training data and click "Build Graph"</p>
-                </div>
-              )}
-            </div>
+              </Panel>
+            )}
           </div>
         )}
-        {/* GNN Ranking Tab */}
-        {activeTab === 'gnn' && (
-          <GNNRankingTab trainingData={trainingData} />
+
+        {/* ════════════════════════════════════════════════════════ GRAPH TAB */}
+        {activeTab === 'graph' && (
+          <div className="panel-in">
+            <div style={{ display:'flex', alignItems:'center', gap:16, marginBottom:20 }}>
+              <SectionTitle icon={Network} label="Dependency Graph" sub={graphData.nodes.length > 0 ? `/ ${graphData.nodes.length} nodes · ${graphData.edges.length} edges` : ''} />
+              <div style={{ display:'flex', alignItems:'center', gap:12, marginLeft:'auto' }}>
+                <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                  <span style={{ fontFamily:'var(--mono)', fontSize:10, color:'var(--muted)' }}>MIN EDGES</span>
+                  <input type="number" value={minEdgeCount} onChange={e=>setMinEdgeCount(parseInt(e.target.value))} min="1" max="10" style={{ width:60 }} />
+                </div>
+                <Btn onClick={buildDependencyGraph} disabled={trainingData.length===0}>
+                  <Network size={13} /> BUILD
+                </Btn>
+              </div>
+            </div>
+
+            {graphData.nodes.length > 0 ? (
+              <Panel style={{ padding:0, overflow:'hidden' }}>
+                <canvas ref={canvasRef} style={{ width:'100%', height:680, display:'block', cursor:'grab' }} />
+                <div style={{ padding:'12px 20px', borderTop:'1px solid var(--border)', display:'flex', gap:24 }}>
+                  {[['Drag Nodes','click + drag individual nodes'],['Rotate View','drag background to orbit'],['Depth Cues','brightness = z-depth'],['Size = Importance','in-degree centrality']].map(([k,v])=>(
+                    <div key={k}>
+                      <div style={{ fontFamily:'var(--mono)', fontSize:9, color:'var(--accent)', letterSpacing:1, textTransform:'uppercase', marginBottom:2 }}>{k}</div>
+                      <div style={{ fontFamily:'var(--sans)', fontSize:11, color:'var(--muted)' }}>{v}</div>
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+            ) : (
+              <Panel>
+                <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', height:400, gap:12 }}>
+                  <Network size={48} style={{ color:'var(--border2)' }} />
+                  <div style={{ fontFamily:'var(--mono)', fontSize:12, color:'var(--muted)' }}>Load data → click BUILD</div>
+                </div>
+              </Panel>
+            )}
+          </div>
         )}
 
-        {/* Originality Tab — Phase 2.6 frozen-encoder + Ridge+LGBM ensemble */}
+        {/* ════════════════════════════════════════════════════════ ORIGINALITY TAB */}
         {activeTab === 'originality' && (
-          <OriginalityTab />
+          <div className="panel-in">
+            <OriginalityTab />
+          </div>
+        )}
+
+        {/* ════════════════════════════════════════════════════════ GNN TAB */}
+        {activeTab === 'gnn' && (
+          <div className="panel-in">
+            <GNNRankingTab trainingData={trainingData} />
+          </div>
         )}
 
       </div>
