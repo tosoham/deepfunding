@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: deepfunding-backend
+    env: python
+    plan: free
+    rootDir: .
+    buildCommand: pip install --upgrade pip && pip install -r requirements_gnn.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT gnn_api:app
+    healthCheckPath: /health
+    autoDeploy: true
